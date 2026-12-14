@@ -74,7 +74,7 @@ Optional configuration:
 - `SCIFILENS_CORS_ORIGINS`: comma-separated allowed browser origins; no browser origins are allowed unless configured. Native Android requests do not use browser CORS.
 - `SCIFILENS_SECRET_KEY`: required random secret of at least 32 characters. Keep it private and stable; never commit it.
 
-The API uses bearer access tokens. For local Android emulator development, the API host is commonly reachable at `http://10.0.2.2:8000`; a physical phone needs a reachable host on the same network. Debug builds permit cleartext traffic for local development only; release builds require HTTPS. Configure the app endpoint at build/run time:
+The API uses bearer access tokens. For local Android emulator development, the API host is commonly reachable at `http://10.0.2.2:8000`; a physical phone needs a reachable host on the same network. Debug builds permit cleartext traffic for local development only; release builds require HTTPS. The app can ask for the account API URL on the Profile screen and save it on that device. A build-time `API_BASE_URL` is used unless the user has saved a device-specific URL:
 
 ```powershell
 flutter run --dart-define=API_BASE_URL=https://your-api.example

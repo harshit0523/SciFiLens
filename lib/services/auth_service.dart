@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'api_client.dart';
 
 class AuthUser {
@@ -19,6 +22,8 @@ class AuthUser {
 }
 
 class AuthService {
+  static const _baseUrlKey = 'scifilens.account_api_base_url';
+
   AuthService(this._api);
 
   final ApiClient _api;
@@ -26,6 +31,42 @@ class AuthService {
 
   AuthUser? get currentUser => _currentUser;
   bool get isConfigured => _api.isConfigured;
+  String get configuredBaseUrl => _api.baseUrl;
+
+  Future<void> loadSavedConfiguration() async {
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getString(_baseUrlKey);
+    if (saved != null && saved.isNotEmpty) _api.setBaseUrl(saved);
+  }
+
+  Future<void> configureBaseUrl(String value) async {
+    final uri = Uri.tryParse(value.trim());
+    final validScheme =
+        uri?.scheme == 'https' || (kDebugMode && uri?.scheme == 'http');
+    if (uri == null || !uri.hasAuthority || uri.host.isEmpty || !validScheme) {
+      throw const ApiException(
+        'Enter a complete HTTPS API URL. HTTP is allowed only in debug builds.',
+      );
+    }
+    if (uri.userInfo.isNotEmpty ||
+        uri.query.isNotEmpty ||
+        uri.fragment.isNotEmpty) {
+      throw const ApiException(
+        'Enter only the API server address, without a username, query, or fragment.',
+      );
+    }
+    if (uri.path.isNotEmpty && uri.path != '/') {
+      throw const ApiException(
+        'Enter the server origin only, such as https://your-api.example, without an API path.',
+      );
+    }
+    final baseUrl = uri
+        .replace(path: '/', query: null, fragment: null)
+        .toString();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_baseUrlKey, baseUrl);
+    _api.setBaseUrl(baseUrl);
+  }
 
   Future<AuthUser> register({
     required String name,

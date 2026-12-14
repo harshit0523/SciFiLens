@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -15,15 +16,19 @@ class ApiException implements Exception {
 class ApiClient {
   ApiClient({http.Client? client})
     : _client = client ?? http.Client(),
-      _baseUrl = const String.fromEnvironment('API_BASE_URL');
+      _buildBaseUrl = const String.fromEnvironment('API_BASE_URL');
 
   final http.Client _client;
-  final String _baseUrl;
+  final String _buildBaseUrl;
+  String? _runtimeBaseUrl;
   String? _token;
 
-  bool get isConfigured => _baseUrl.trim().isNotEmpty;
+  String get _baseUrl => (_runtimeBaseUrl ?? _buildBaseUrl).trim();
+  String get baseUrl => _baseUrl;
+  bool get isConfigured => _baseUrl.isNotEmpty;
 
   void setToken(String? token) => _token = token;
+  void setBaseUrl(String? value) => _runtimeBaseUrl = value;
 
   Future<Map<String, dynamic>> get(String path) => _send('GET', path);
 
@@ -57,30 +62,42 @@ class ApiClient {
     try {
       switch (method) {
         case 'GET':
-          response = await _client.get(uri, headers: headers);
+          response = await _client
+              .get(uri, headers: headers)
+              .timeout(const Duration(seconds: 15));
           break;
         case 'POST':
-          response = await _client.post(
-            uri,
-            headers: headers,
-            body: body == null ? null : jsonEncode(body),
-          );
+          response = await _client
+              .post(
+                uri,
+                headers: headers,
+                body: body == null ? null : jsonEncode(body),
+              )
+              .timeout(const Duration(seconds: 15));
           break;
         case 'PUT':
-          response = await _client.put(
-            uri,
-            headers: headers,
-            body: body == null ? null : jsonEncode(body),
-          );
+          response = await _client
+              .put(
+                uri,
+                headers: headers,
+                body: body == null ? null : jsonEncode(body),
+              )
+              .timeout(const Duration(seconds: 15));
           break;
         case 'DELETE':
-          response = await _client.delete(uri, headers: headers);
+          response = await _client
+              .delete(uri, headers: headers)
+              .timeout(const Duration(seconds: 15));
           break;
         default:
           throw StateError('Unsupported HTTP method: $method');
       }
     } on http.ClientException catch (error) {
       throw ApiException('Could not reach account service: ${error.message}');
+    } on TimeoutException {
+      throw const ApiException(
+        'The account service took too long to respond. Check the server URL and try again.',
+      );
     }
 
     Map<String, dynamic> decoded;
@@ -89,7 +106,7 @@ class ApiClient {
       decoded = value is Map<String, dynamic> ? value : <String, dynamic>{};
     } on FormatException {
       throw ApiException(
-        'Account service returned an invalid response.',
+        'Account service returned a non-JSON response (HTTP ${response.statusCode}). Check that this URL is your SciFiLens API.',
         statusCode: response.statusCode,
       );
     }

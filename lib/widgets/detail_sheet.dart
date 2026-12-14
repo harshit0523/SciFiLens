@@ -9,6 +9,7 @@ class DetailSheet extends StatelessWidget {
     required this.sections,
     this.accent = AppTheme.cyan,
     this.trailing,
+    this.afterSections,
     super.key,
   });
 
@@ -17,6 +18,7 @@ class DetailSheet extends StatelessWidget {
   final List<(String, String)> sections;
   final Color accent;
   final Widget? trailing;
+  final Widget? afterSections;
 
   static Future<void> show(
     BuildContext context, {
@@ -25,6 +27,7 @@ class DetailSheet extends StatelessWidget {
     required List<(String, String)> sections,
     Color accent = AppTheme.cyan,
     Widget? trailing,
+    Widget? afterSections,
   }) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -35,12 +38,15 @@ class DetailSheet extends StatelessWidget {
       sections: sections,
       accent: accent,
       trailing: trailing,
+      afterSections: afterSections,
     ),
   );
 
   bool _isFormulaSection(String heading) {
     final value = heading.toLowerCase();
-    return value.contains('formula') || value.contains('equation') || value.contains('calculated outputs');
+    return value.contains('formula') ||
+        value.contains('equation') ||
+        value.contains('calculated outputs');
   }
 
   @override
@@ -58,11 +64,22 @@ class DetailSheet extends StatelessWidget {
             child: Container(
               width: 38,
               height: 4,
-              decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)),
+              decoration: BoxDecoration(
+                color: Colors.white24,
+                borderRadius: BorderRadius.circular(4),
+              ),
             ),
           ),
           const SizedBox(height: 22),
-          Text(eyebrow.toUpperCase(), style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+          Text(
+            eyebrow.toUpperCase(),
+            style: TextStyle(
+              color: accent,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.4,
+            ),
+          ),
           const SizedBox(height: 9),
           Text(title, style: Theme.of(context).textTheme.headlineSmall),
           if (trailing != null) ...[const SizedBox(height: 12), trailing!],
@@ -73,12 +90,19 @@ class DetailSheet extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(section.$1, style: Theme.of(context).textTheme.titleSmall),
+                  Text(
+                    section.$1,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   const SizedBox(height: 5),
-                  FormulaText(text: section.$2, isFormula: _isFormulaSection(section.$1)),
+                  FormulaText(
+                    text: section.$2,
+                    isFormula: _isFormulaSection(section.$1),
+                  ),
                 ],
               ),
             ),
+          ?afterSections,
         ],
       ),
     ),

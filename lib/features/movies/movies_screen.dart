@@ -5,6 +5,7 @@ import '../../services/app_services.dart';
 import '../../services/content_repository.dart';
 import '../../widgets/detail_sheet.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/related_movies_section.dart';
 
 class MoviesScreen extends StatefulWidget {
   const MoviesScreen({required this.catalog, super.key});
@@ -382,9 +383,12 @@ class _MoviesScreenState extends State<MoviesScreen> {
         ('What science tells us', movie.accuracyReality),
       if (movie.concepts.isNotEmpty)
         ('Science tags', movie.concepts.join(' · ')),
-      if (movie.relatedMovieIds.isNotEmpty)
-        ('Related films', movie.relatedMovieIds.join(' · ')),
     ],
+    afterSections: RelatedMoviesSection(
+      movie: movie,
+      catalog: widget.catalog.movies,
+      onMovieTap: _openRelatedMovie,
+    ),
     trailing: OutlinedButton.icon(
       onPressed: () {
         Navigator.of(context).pop();
@@ -394,6 +398,15 @@ class _MoviesScreenState extends State<MoviesScreen> {
       label: Text(wasSaved ? 'Liked' : 'Like this movie'),
     ),
   );
+
+  void _openRelatedMovie(Movie movie) {
+    Navigator.of(context).pop();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final saved = await AppServices.progress.savedMovies();
+      if (!mounted) return;
+      await _showMovie(movie, movie.isSaved(saved));
+    });
+  }
 }
 
 class _MovieCard extends StatelessWidget {

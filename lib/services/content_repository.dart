@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/catalog.dart' as local;
 import '../data/quiz_bank.dart' as local_quiz;
+import '../data/recent_movies.dart' as recent;
 import '../models/learning_content.dart';
 
 class SciFiCatalog {
@@ -32,7 +33,7 @@ class SciFiCatalog {
   final bool hasFullCatalog;
 
   factory SciFiCatalog.offline() => const SciFiCatalog(
-    movies: local.movies,
+    movies: [...local.movies, ...recent.recentMovies],
     concepts: local.concepts,
     scenarios: local.scenarios,
     triviaQuestions: local_quiz.quizBank,
@@ -88,8 +89,8 @@ class ContentRepository {
 
     return SciFiCatalog(
       movies: movieRecords.isEmpty
-          ? local.movies
-          : movieRecords.map(_movieFromWebsite).toList(growable: false),
+          ? [...local.movies, ...recent.recentMovies]
+          : _withRecentMovies(movieRecords.map(_movieFromWebsite).toList()),
       concepts: conceptRecords.isEmpty
           ? local.concepts
           : conceptRecords.map(_conceptFromWebsite).toList(growable: false),
@@ -164,6 +165,21 @@ class ContentRepository {
       }
       return const _LoadedDataset(null, isLive: false);
     }
+  }
+
+  static List<Movie> _withRecentMovies(List<Movie> websiteMovies) {
+    String normalize(String value) =>
+        value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+
+    final existing = websiteMovies
+        .map((movie) => normalize(movie.title))
+        .toSet();
+    return [
+      ...websiteMovies,
+      ...recent.recentMovies.where(
+        (movie) => !existing.contains(normalize(movie.title)),
+      ),
+    ];
   }
 
   static List<Map<String, dynamic>> _records(Object? root, String key) {
@@ -356,8 +372,13 @@ class ContentRepository {
       options: options,
       answerIndex: correct,
       explanation: _string(json['explanation']),
-      category: 'Movie Science',
-      difficulty: switch (_string(json['difficulty']).toLowerCase()) {
+      category: _normalizeQuizCategory(
+        _string(
+          json['category'],
+          _string(json['topic'], _string(json['genre'])),
+        ),
+      ),
+      difficulty: switch (_string(json['difficulty']).trim().toLowerCase()) {
         'easy' || 'beginner' => 'Easy',
         'hard' || 'advanced' => 'Hard',
         'medium' || 'intermediate' => 'Medium',
@@ -365,6 +386,15 @@ class ContentRepository {
       },
       movieConnection: _string(json['movieConnection']),
     );
+  }
+
+  static String _normalizeQuizCategory(String value) {
+    final normalized = value.trim();
+    if (normalized.isEmpty) return 'Movie Science';
+    for (final category in local_quiz.quizCategories) {
+      if (category.toLowerCase() == normalized.toLowerCase()) return category;
+    }
+    return normalized;
   }
 
   static ScientistQuizQuestion _scientistQuestionFromWebsite(

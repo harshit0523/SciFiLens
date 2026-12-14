@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../core/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -22,6 +24,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _profileFuture = _loadProfile();
+    unawaited(_refreshAccountConfiguration());
+  }
+
+  Future<void> _refreshAccountConfiguration() async {
+    try {
+      await AppServices.auth.loadSavedConfiguration();
+      if (mounted) setState(() {});
+    } on Exception {
+      // Keep guest browsing available if local settings cannot be read.
+    }
   }
 
   Future<_ProfileData> _loadProfile() async {
@@ -230,16 +242,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     user?.email ??
                         (AppServices.auth.isConfigured
                             ? 'Sign in to sync your account'
-                            : 'Browsing offline · no account required'),
+                            : 'Guest mode · account server not set up'),
                     style: const TextStyle(color: Colors.white60, fontSize: 12),
                   ),
                 ],
               ),
             ),
             if (user == null)
-              TextButton(
-                onPressed: _busy ? null : _showAuthDialog,
-                child: Text(_busy ? 'Please wait' : 'Sign in'),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton(
+                    onPressed: _busy ? null : _showAuthDialog,
+                    child: Text(
+                      _busy
+                          ? 'Please wait'
+                          : AppServices.auth.isConfigured
+                          ? 'Sign in'
+                          : 'Set up sign in',
+                    ),
+                  ),
+                  if (AppServices.auth.isConfigured)
+                    IconButton(
+                      tooltip: 'Change account server',
+                      onPressed: _busy ? null : _configureAccountServer,
+                      icon: const Icon(Icons.settings_outlined),
+                    ),
+                ],
               )
             else ...[
               IconButton(
@@ -296,11 +325,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   );
 
   Future<void> _showAuthDialog() async {
+    await AppServices.auth.loadSavedConfiguration();
+    if (!mounted) return;
     if (!AppServices.auth.isConfigured) {
-      _showMessage(
-        'Account service is not configured. Set API_BASE_URL to your independent backend.',
-      );
-      return;
+      final configured = await _configureAccountServer();
+      if (!configured || !mounted) return;
     }
     final result = await showDialog<_AuthFormResult>(
       context: context,
@@ -346,6 +375,66 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<bool> _configureAccountServer() async {
+    final controller = TextEditingController(
+      text: AppServices.auth.isConfigured
+          ? AppServices.auth.configuredBaseUrl
+          : '',
+    );
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Connect your account service'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Sign-in needs the URL of your deployed SciFiLens account API. This is separate from the SciFiLens website.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: 'Account API URL',
+                  hintText: 'https://your-api.example',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Connect'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || value.isEmpty) return false;
+    try {
+      await AppServices.auth.configureBaseUrl(value);
+      if (mounted) {
+        setState(() {});
+        _showMessage('Account server saved. You can sign in now.');
+      }
+      return true;
+    } catch (error) {
+      if (mounted) _showMessage('Could not save account server: $error');
+      return false;
     }
   }
 

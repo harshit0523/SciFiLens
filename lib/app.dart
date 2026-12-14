@@ -14,6 +14,7 @@ import 'services/app_services.dart';
 import 'services/content_repository.dart';
 import 'widgets/app_brand.dart';
 import 'widgets/detail_sheet.dart';
+import 'widgets/related_movies_section.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -302,9 +303,25 @@ class _CatalogSearchScreenState extends State<_CatalogSearchScreen> {
         movie.description.isEmpty ? movie.tagline : movie.description,
       ),
       ('Scientific concepts', movie.science),
-      ('What the film claims', movie.accuracyMovie),
-      ('What science tells us', movie.accuracyReality),
+      for (final note in movie.scientificConcepts)
+        (note.name, note.explanation),
+      if (movie.accuracyMovie.isNotEmpty)
+        ('What the film claims', movie.accuracyMovie),
+      if (movie.accuracyReality.isNotEmpty)
+        ('What science tells us', movie.accuracyReality),
+      if (movie.concepts.isNotEmpty)
+        ('Science tags', movie.concepts.join(' · ')),
     ],
+    afterSections: RelatedMoviesSection(
+      movie: movie,
+      catalog: widget.catalog.movies,
+      onMovieTap: (related) {
+        Navigator.of(context).pop();
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _showMovie(context, related),
+        );
+      },
+    ),
   );
 
   void _showConcept(BuildContext context, ScienceConcept concept) =>

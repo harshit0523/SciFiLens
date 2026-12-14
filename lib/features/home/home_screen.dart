@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../core/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -7,6 +9,7 @@ import '../../services/content_repository.dart';
 import '../../widgets/detail_sheet.dart';
 import '../../widgets/feature_card.dart';
 import '../../widgets/section_heading.dart';
+import '../../widgets/related_movies_section.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -21,6 +24,8 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final featuredMovie = catalog.movies.first;
+    final recentMovies = catalog.movies.toList()
+      ..sort((a, b) => b.year.compareTo(a.year));
     final scenario = catalog.scenarios[1];
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
@@ -89,9 +94,31 @@ class HomeScreen extends StatelessWidget {
         ),
         _MovieHighlight(
           movie: featuredMovie,
-          onTap: () => _showMovie(context, featuredMovie),
+          onTap: () => _showMovie(context, featuredMovie, catalog.movies),
         ),
         const SizedBox(height: 16),
+        SectionHeading(
+          title: 'Recent science-fiction films',
+          subtitle: 'Newer stories, with the science behind them.',
+          actionLabel: 'All movies',
+          onAction: () => onNavigate(1),
+        ),
+        SizedBox(
+          height: 232,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: math.min(recentMovies.length, 10),
+            separatorBuilder: (_, _) => const SizedBox(width: 11),
+            itemBuilder: (context, index) {
+              final movie = recentMovies[index];
+              return _RecentMovieCard(
+                movie: movie,
+                onTap: () => _showMovie(context, movie, catalog.movies),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
         SectionHeading(
           title: 'Science worth knowing',
           actionLabel: 'Real science',
@@ -204,7 +231,11 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  static void _showMovie(BuildContext context, Movie movie) => DetailSheet.show(
+  static void _showMovie(
+    BuildContext context,
+    Movie movie,
+    List<Movie> catalog,
+  ) => DetailSheet.show(
     context,
     title: movie.title,
     eyebrow: '${movie.year} · ${movie.genre} · SCIENCE NOTES',
@@ -214,6 +245,8 @@ class HomeScreen extends StatelessWidget {
         movie.description.isEmpty ? movie.tagline : movie.description,
       ),
       ('Science featured', movie.science),
+      for (final note in movie.scientificConcepts)
+        (note.name, note.explanation),
       if (movie.accuracyMovie.isNotEmpty)
         ('What the film claims', movie.accuracyMovie)
       else
@@ -222,7 +255,19 @@ class HomeScreen extends StatelessWidget {
         ('What science tells us', movie.accuracyReality)
       else
         ('Where it takes liberties', movie.getsWrong),
+      if (movie.concepts.isNotEmpty)
+        ('Science tags', movie.concepts.join(' · ')),
     ],
+    afterSections: RelatedMoviesSection(
+      movie: movie,
+      catalog: catalog,
+      onMovieTap: (related) {
+        Navigator.of(context).pop();
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _showMovie(context, related, catalog),
+        );
+      },
+    ),
   );
 
   static void _showScenario(BuildContext context, WhatIfScenario item) =>
@@ -247,10 +292,33 @@ class HomeScreen extends StatelessWidget {
       );
 }
 
-class _HeroPanel extends StatelessWidget {
+class _HeroPanel extends StatefulWidget {
   const _HeroPanel({required this.onExplore});
 
   final VoidCallback onExplore;
+
+  @override
+  State<_HeroPanel> createState() => _HeroPanelState();
+}
+
+class _HeroPanelState extends State<_HeroPanel>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _twinkle;
+
+  @override
+  void initState() {
+    super.initState();
+    _twinkle = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 18),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _twinkle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Container(
@@ -264,59 +332,208 @@ class _HeroPanel extends StatelessWidget {
       ),
       border: Border.all(color: AppTheme.cyan.withValues(alpha: 0.18)),
     ),
-    child: Stack(
-      children: [
-        Positioned(
-          right: -25,
-          top: 0,
-          child: Icon(
-            Icons.blur_on_rounded,
-            size: 150,
-            color: AppTheme.cyan.withValues(alpha: 0.08),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(26),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _twinkle,
+              builder: (context, _) => CustomPaint(
+                painter: _StarfieldPainter(progress: _twinkle.value),
+              ),
+            ),
           ),
-        ),
-        Column(
+          Positioned(
+            right: -25,
+            top: 0,
+            child: Icon(
+              Icons.blur_on_rounded,
+              size: 150,
+              color: AppTheme.cyan.withValues(alpha: 0.08),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.cyan.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: const Text(
+                  '✦  CINEMA MEETS SCIENCE',
+                  style: TextStyle(
+                    color: AppTheme.cyan,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 19),
+              Text(
+                'Wonder what’s\nreally possible?',
+                style: Theme.of(
+                  context,
+                ).textTheme.headlineMedium?.copyWith(height: 1.1),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Explore the real science behind the stories that take us beyond the stars.',
+                style: TextStyle(color: Colors.white70, height: 1.45),
+              ),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: widget.onExplore,
+                icon: const Icon(Icons.explore_rounded, size: 18),
+                label: const Text('Explore WHAT IF?'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _RecentMovieCard extends StatelessWidget {
+  const _RecentMovieCard({required this.movie, required this.onTap});
+
+  final Movie movie;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 132,
+    child: Card(
+      clipBehavior: Clip.antiAlias,
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: AppTheme.cyan.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(30),
-              ),
-              child: const Text(
-                '✦  CINEMA MEETS SCIENCE',
-                style: TextStyle(
-                  color: AppTheme.cyan,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1,
+            Expanded(
+              child: SizedBox(
+                width: double.infinity,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(movie.color), AppTheme.raisedSurface],
+                    ),
+                  ),
+                  child: movie.posterUrl == null
+                      ? Center(
+                          child: Text(
+                            movie.poster,
+                            style: const TextStyle(fontSize: 42),
+                          ),
+                        )
+                      : Image.network(
+                          movie.posterUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Center(
+                            child: Text(
+                              movie.poster,
+                              style: const TextStyle(fontSize: 42),
+                            ),
+                          ),
+                        ),
                 ),
               ),
             ),
-            const SizedBox(height: 19),
-            Text(
-              'Wonder what’s\nreally possible?',
-              style: Theme.of(
-                context,
-              ).textTheme.headlineMedium?.copyWith(height: 1.1),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Explore the real science behind the stories that take us beyond the stars.',
-              style: TextStyle(color: Colors.white70, height: 1.45),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              onPressed: onExplore,
-              icon: const Icon(Icons.explore_rounded, size: 18),
-              label: const Text('Explore WHAT IF?'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    movie.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${movie.year} · SCIENCE NOTES',
+                    style: const TextStyle(
+                      color: AppTheme.cyan,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
-      ],
+      ),
     ),
   );
+}
+
+class _StarfieldPainter extends CustomPainter {
+  const _StarfieldPainter({required this.progress});
+
+  final double progress;
+
+  static final _stars = List<_Star>.generate(75, (index) {
+    final random = math.Random(2026 + index * 17);
+    return _Star(
+      x: random.nextDouble(),
+      y: random.nextDouble(),
+      radius: 0.5 + random.nextDouble() * 1.2,
+      phase: random.nextDouble() * math.pi * 2,
+      drift: 0.015 + random.nextDouble() * 0.04,
+    );
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final star in _stars) {
+      final y = (star.y + progress * star.drift) % 1;
+      final glow =
+          0.22 +
+          0.55 * (0.5 + 0.5 * math.sin(progress * math.pi * 2 + star.phase));
+      canvas.drawCircle(
+        Offset(star.x * size.width, y * size.height),
+        star.radius,
+        Paint()
+          ..color = Colors.white.withValues(alpha: glow)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.3),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _StarfieldPainter oldDelegate) =>
+      oldDelegate.progress != progress;
+}
+
+class _Star {
+  const _Star({
+    required this.x,
+    required this.y,
+    required this.radius,
+    required this.phase,
+    required this.drift,
+  });
+
+  final double x;
+  final double y;
+  final double radius;
+  final double phase;
+  final double drift;
 }
 
 class _MovieHighlight extends StatelessWidget {

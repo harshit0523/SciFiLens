@@ -24,7 +24,7 @@ void main() {
 
       final live = await repository.load();
 
-      expect(live.movies, hasLength(8));
+      expect(live.movies, hasLength(12));
       expect(live.movies.first.title, 'Movie 1');
       expect(
         live.movies.first.posterUrl,
@@ -41,7 +41,7 @@ void main() {
       final cached = await offlineRepository.load();
 
       expect(cached.isLiveContent, isFalse);
-      expect(cached.movies, hasLength(8));
+      expect(cached.movies, hasLength(12));
       expect(cached.movies.first.title, 'Movie 1');
     },
   );

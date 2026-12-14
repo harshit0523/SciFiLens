@@ -10,6 +10,7 @@ import '../../services/app_services.dart';
 import '../../services/content_repository.dart';
 import '../../widgets/detail_sheet.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/related_movies_section.dart';
 
 class QuizScreen extends StatefulWidget {
   const QuizScreen({required this.catalog, super.key});
@@ -54,6 +55,20 @@ class _QuizScreenState extends State<QuizScreen> {
       ...widget.catalog.triviaQuestions.map((question) => question.category),
     },
   ];
+
+  List<QuizQuestion> get _matchingQuestions => widget.catalog.triviaQuestions
+      .where((question) {
+        final categoryMatches =
+            _category == 'Quick Mix' ||
+            question.category.trim().toLowerCase() ==
+                _category.trim().toLowerCase();
+        final difficultyMatches =
+            _difficulty == 'All levels' ||
+            question.difficulty.trim().toLowerCase() ==
+                _difficulty.toLowerCase();
+        return categoryMatches && difficultyMatches;
+      })
+      .toList(growable: false);
 
   @override
   void initState() {
@@ -374,16 +389,7 @@ class _QuizScreenState extends State<QuizScreen> {
               leading: Text(movie.poster, style: const TextStyle(fontSize: 24)),
               title: Text(movie.title),
               subtitle: Text('${movie.year} · ${movie.genre}'),
-              onTap: () => DetailSheet.show(
-                context,
-                title: movie.title,
-                eyebrow: '${movie.year} · ${movie.genre}',
-                sections: [
-                  ('The story', movie.description),
-                  ('Scientific concepts', movie.science),
-                  ('What science tells us', movie.accuracyReality),
-                ],
-              ),
+              onTap: () => _showMovieDetails(context, movie),
             ),
         ],
         const SizedBox(height: 12),
@@ -396,6 +402,39 @@ class _QuizScreenState extends State<QuizScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  void _showMovieDetails(BuildContext context, Movie movie) {
+    DetailSheet.show(
+      context,
+      title: movie.title,
+      eyebrow: '${movie.year} · ${movie.genre} · SCIENCE NOTES',
+      sections: [
+        (
+          'The story',
+          movie.description.isEmpty ? movie.tagline : movie.description,
+        ),
+        ('Scientific concepts', movie.science),
+        for (final note in movie.scientificConcepts)
+          (note.name, note.explanation),
+        if (movie.accuracyMovie.isNotEmpty)
+          ('What the film claims', movie.accuracyMovie),
+        if (movie.accuracyReality.isNotEmpty)
+          ('What science tells us', movie.accuracyReality),
+        if (movie.concepts.isNotEmpty)
+          ('Science tags', movie.concepts.join(' · ')),
+      ],
+      afterSections: RelatedMoviesSection(
+        movie: movie,
+        catalog: widget.catalog.movies,
+        onMovieTap: (related) {
+          Navigator.of(context).pop();
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _showMovieDetails(context, related),
+          );
+        },
+      ),
     );
   }
 
@@ -457,10 +496,30 @@ class _QuizScreenState extends State<QuizScreen> {
             },
           ),
           const SizedBox(height: 18),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppTheme.raisedSurface,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              _matchingQuestions.isEmpty
+                  ? 'No questions for this topic and difficulty yet.'
+                  : '${_matchingQuestions.length} questions match · this round uses up to 5.',
+              style: TextStyle(
+                color: _matchingQuestions.isEmpty
+                    ? Colors.orangeAccent
+                    : Colors.white70,
+                fontSize: 12,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: _startQuiz,
+              onPressed: _matchingQuestions.isEmpty ? null : _startQuiz,
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Start quiz'),
             ),
@@ -668,17 +727,15 @@ class _QuizScreenState extends State<QuizScreen> {
   );
 
   void _startQuiz() {
-    final questions = widget.catalog.triviaQuestions.where((question) {
-      final categoryMatches =
-          _category == 'Quick Mix' || question.category == _category;
-      final difficultyMatches =
-          _difficulty == 'All levels' || question.difficulty == _difficulty;
-      return categoryMatches && difficultyMatches;
-    }).toList()..shuffle();
+    final questions = _matchingQuestions.toList()..shuffle();
 
     if (questions.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No questions match those settings yet.')),
+        SnackBar(
+          content: Text(
+            'No ${_difficulty == 'All levels' ? '' : '$_difficulty '}${_category == 'Quick Mix' ? '' : '$_category '}questions are available yet.',
+          ),
+        ),
       );
       return;
     }
