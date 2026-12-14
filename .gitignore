@@ -13,3 +13,23 @@ backend/data/
 __pycache__/
 *.py[cod]
 build/
+# Flutter build files
+build/
+local_build/
+.dart_tool/
+
+# Android build files
+.gradle/
+**/build/
+local.properties
+
+# APK and app packages
+*.apk
+*.aab
+
+# Local JDK
+lib/oraclejdk-27/
+
+# IDE files
+.idea/
+.vscode/
