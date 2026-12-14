@@ -1,0 +1,15 @@
+.dart_tool/
+.idea/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+android/.gradle/
+android/local.properties
+android/app/*.jks
+android/app/*.keystore
+backend/.venv/
+backend/data/
+__pycache__/
+*.py[cod]
+build/

@@ -1,0 +1,662 @@
+import '../../core/material.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../services/app_services.dart';
+import '../../services/content_repository.dart';
+import '../../widgets/empty_state.dart';
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({required this.catalog, super.key});
+
+  final SciFiCatalog catalog;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  late Future<_ProfileData> _profileFuture;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _profileFuture = _loadProfile();
+  }
+
+  Future<_ProfileData> _loadProfile() async {
+    final values = await Future.wait<Object>([
+      AppServices.progress.savedMovies(),
+      AppServices.progress.likedConcepts(),
+      AppServices.progress.quizHistory(),
+    ]);
+    return _ProfileData(
+      savedMovieIds: values[0] as Set<String>,
+      likedConceptIds: values[1] as Set<String>,
+      quizHistory: values[2] as List<Map<String, dynamic>>,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Your profile')),
+    body: FutureBuilder<_ProfileData>(
+      future: _profileFuture,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Could not load your local profile: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        setState(() => _profileFuture = _loadProfile()),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final profile = snapshot.data!;
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 26),
+          children: [
+            _accountCard(),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: _StatCard(
+                    label: 'SAVED FILMS',
+                    value: '${profile.savedMovieIds.length}',
+                    icon: Icons.bookmark_border,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _StatCard(
+                    label: 'LIKED IDEAS',
+                    value: '${profile.likedConceptIds.length}',
+                    icon: Icons.favorite_border,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _StatCard(
+                    label: 'QUIZZES',
+                    value: '${profile.quizHistory.length}',
+                    icon: Icons.quiz_outlined,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            const _QuizPreferenceCard(),
+            const SizedBox(height: 20),
+            Text('Saved movies', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            if (profile.savedMovieIds.isEmpty)
+              const _InlineEmpty(
+                message:
+                    'Save a movie from the Movies library to find it here.',
+              )
+            else
+              for (final movie in widget.catalog.movies.where(
+                (item) => item.isSaved(profile.savedMovieIds),
+              ))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.local_movies_outlined,
+                    color: AppTheme.cyan,
+                  ),
+                  title: Text(movie.title),
+                  subtitle: Text('${movie.year} · ${movie.genre}'),
+                ),
+            const SizedBox(height: 16),
+            Text(
+              'Liked science concepts',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            if (profile.likedConceptIds.isEmpty)
+              const _InlineEmpty(
+                message: 'Like a science concept to save it to your profile.',
+              )
+            else
+              for (final concept in widget.catalog.concepts.where(
+                (item) => item.isLiked(profile.likedConceptIds),
+              ))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.favorite, color: Colors.pinkAccent),
+                  title: Text(concept.title),
+                  subtitle: Text(concept.category),
+                ),
+            const SizedBox(height: 16),
+            Text('Quiz history', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            if (profile.quizHistory.isEmpty)
+              const _InlineEmpty(
+                message: 'Complete a quiz to build your learning history.',
+              )
+            else
+              for (final result in profile.quizHistory.take(10))
+                Card(
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.auto_awesome,
+                      color: AppTheme.purple,
+                    ),
+                    title: Text(result['category'] as String? ?? 'Quiz'),
+                    subtitle: Text(
+                      _formatDate(result['completedAt'] as String?),
+                    ),
+                    trailing: Text(
+                      '${result['score']}/${result['total']}',
+                      style: const TextStyle(
+                        color: AppTheme.cyan,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+            const SizedBox(height: 20),
+            Card(
+              child: ListTile(
+                leading: const Icon(
+                  Icons.info_outline_rounded,
+                  color: AppTheme.cyan,
+                ),
+                title: const Text('About SciFiLens'),
+                subtitle: const Text(
+                  'Our mission, scientific approach, and learning features',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _showAbout,
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Offline data stays on this device. A signed-in session uses your separately configured SciFiLens backend.',
+              style: TextStyle(
+                color: Colors.white54,
+                fontSize: 12,
+                height: 1.5,
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
+  Widget _accountCard() {
+    final user = AppServices.auth.currentUser;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(17),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 25,
+              backgroundColor: AppTheme.cyan.withValues(alpha: 0.16),
+              child: Icon(
+                user == null ? Icons.person_outline : Icons.person,
+                color: AppTheme.cyan,
+              ),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    user?.displayName ?? 'Guest explorer',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    user?.email ??
+                        (AppServices.auth.isConfigured
+                            ? 'Sign in to sync your account'
+                            : 'Browsing offline · no account required'),
+                    style: const TextStyle(color: Colors.white60, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            if (user == null)
+              TextButton(
+                onPressed: _busy ? null : _showAuthDialog,
+                child: Text(_busy ? 'Please wait' : 'Sign in'),
+              )
+            else ...[
+              IconButton(
+                tooltip: 'Edit display name',
+                onPressed: _busy ? null : _editDisplayName,
+                icon: const Icon(Icons.edit_outlined),
+              ),
+              IconButton(
+                tooltip: 'Sign out',
+                onPressed: () => setState(() => AppServices.auth.logout()),
+                icon: const Icon(Icons.logout),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAbout() => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('About SciFiLens'),
+      content: const SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Bridging the gap between cinema, theoretical physics, and scientific curiosity.',
+            ),
+            SizedBox(height: 14),
+            Text(
+              'SciFiLens explores the science behind science-fiction movies, hypothetical scenarios, and core scientific ideas.',
+            ),
+            SizedBox(height: 10),
+            Text(
+              'Explore multi-depth explanations, movie claim-versus-reality analysis, interactive learning models, and science accuracy classifications. We celebrate imagination while distinguishing established science from theory and speculation.',
+            ),
+            SizedBox(height: 10),
+            Text(
+              'Website catalog content is loaded from the public SciFiLens content files and cached on this device. Account data remains on the app’s separately configured service.',
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _showAuthDialog() async {
+    if (!AppServices.auth.isConfigured) {
+      _showMessage(
+        'Account service is not configured. Set API_BASE_URL to your independent backend.',
+      );
+      return;
+    }
+    final result = await showDialog<_AuthFormResult>(
+      context: context,
+      builder: (context) => const _AuthDialog(),
+    );
+    if (result == null) return;
+
+    setState(() => _busy = true);
+    try {
+      if (result.isRegister) {
+        await AppServices.auth.register(
+          name: result.name,
+          email: result.email,
+          password: result.password,
+        );
+      } else {
+        await AppServices.auth.login(
+          email: result.email,
+          password: result.password,
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _profileFuture = _loadProfile();
+        });
+      }
+      try {
+        await AppServices.cloud.syncProgress(AppServices.progress);
+        if (mounted) {
+          setState(() => _profileFuture = _loadProfile());
+          _showMessage('Signed in and synced your learning progress.');
+        }
+      } catch (error) {
+        if (mounted) {
+          setState(() => _profileFuture = _loadProfile());
+          _showMessage('Signed in, but progress sync failed: $error');
+        }
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _profileFuture = _loadProfile());
+        _showMessage(error.toString());
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _editDisplayName() async {
+    final current = AppServices.auth.currentUser;
+    if (current == null) return;
+    final controller = TextEditingController(text: current.displayName);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Display name'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          maxLength: 60,
+          decoration: const InputDecoration(labelText: 'Name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              if (value.isEmpty) return;
+              Navigator.pop(context, value);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null) return;
+
+    setState(() => _busy = true);
+    try {
+      await AppServices.auth.updateDisplayName(name);
+      if (mounted) setState(() {});
+    } catch (error) {
+      if (mounted) _showMessage('Could not update profile: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _showMessage(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
+
+  static String _formatDate(String? value) {
+    if (value == null) return 'Saved on this device';
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null) return 'Saved on this device';
+    final date = parsed.toLocal();
+    return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+  }
+}
+
+class _ProfileData {
+  const _ProfileData({
+    required this.savedMovieIds,
+    required this.likedConceptIds,
+    required this.quizHistory,
+  });
+
+  final Set<String> savedMovieIds;
+  final Set<String> likedConceptIds;
+  final List<Map<String, dynamic>> quizHistory;
+}
+
+class _QuizPreferenceCard extends StatelessWidget {
+  const _QuizPreferenceCard();
+
+  static const _options = ['All levels', 'Easy', 'Medium', 'Hard'];
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Your preferences',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 10),
+          AnimatedBuilder(
+            animation: AppServices.preferences,
+            builder: (context, _) => DropdownButtonFormField<String>(
+              initialValue:
+                  _options.contains(AppServices.preferences.quizDifficulty)
+                  ? AppServices.preferences.quizDifficulty
+                  : 'All levels',
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Default quiz difficulty',
+              ),
+              items: _options
+                  .map(
+                    (item) => DropdownMenuItem(value: item, child: Text(item)),
+                  )
+                  .toList(),
+              onChanged: (value) async {
+                if (value == null) return;
+                try {
+                  await AppServices.preferences.setQuizDifficulty(value);
+                } catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Could not save preference: $error'),
+                      ),
+                    );
+                  }
+                }
+              },
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'This setting is stored locally and preselected in quizzes.',
+            style: TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: AppTheme.cyan),
+          const SizedBox(height: 9),
+          Text(value, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white54,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _InlineEmpty extends StatelessWidget {
+  const _InlineEmpty({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => EmptyState(
+    title: 'Nothing here yet',
+    message: message,
+    icon: Icons.inbox_outlined,
+  );
+}
+
+class _AuthFormResult {
+  const _AuthFormResult({
+    required this.isRegister,
+    required this.email,
+    required this.password,
+    this.name = '',
+  });
+
+  final bool isRegister;
+  final String email;
+  final String password;
+  final String name;
+}
+
+class _AuthDialog extends StatefulWidget {
+  const _AuthDialog();
+
+  @override
+  State<_AuthDialog> createState() => _AuthDialogState();
+}
+
+class _AuthDialogState extends State<_AuthDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _register = false;
+  bool _obscure = true;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_register ? 'Create your account' : 'Welcome back'),
+    content: SingleChildScrollView(
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_register) ...[
+              TextFormField(
+                controller: _name,
+                decoration: const InputDecoration(labelText: 'Display name'),
+                textCapitalization: TextCapitalization.words,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter a display name'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+            ],
+            TextFormField(
+              controller: _email,
+              decoration: const InputDecoration(labelText: 'Email'),
+              keyboardType: TextInputType.emailAddress,
+              validator: (value) {
+                if (value == null ||
+                    !RegExp(
+                      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                    ).hasMatch(value.trim())) {
+                  return 'Enter a valid email address';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _password,
+              obscureText: _obscure,
+              decoration: InputDecoration(
+                labelText: 'Password',
+                helperText: _register ? 'Use at least 8 characters.' : null,
+                suffixIcon: IconButton(
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                  icon: Icon(
+                    _obscure ? Icons.visibility : Icons.visibility_off,
+                  ),
+                ),
+              ),
+              validator: (value) {
+                final minimum = _register ? 8 : 1;
+                if (value == null || value.length < minimum) {
+                  return _register
+                      ? 'Use at least 8 characters'
+                      : 'Enter your password';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => setState(() => _register = !_register),
+              child: Text(
+                _register
+                    ? 'Already have an account? Sign in'
+                    : 'New here? Create an account',
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () {
+          if (!_formKey.currentState!.validate()) return;
+          Navigator.pop(
+            context,
+            _AuthFormResult(
+              isRegister: _register,
+              name: _name.text.trim(),
+              email: _email.text.trim(),
+              password: _password.text,
+            ),
+          );
+        },
+        child: Text(_register ? 'Register' : 'Sign in'),
+      ),
+    ],
+  );
+}
