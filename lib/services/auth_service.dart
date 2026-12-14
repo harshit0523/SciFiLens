@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
@@ -23,6 +27,13 @@ class AuthUser {
 
 class AuthService {
   static const _baseUrlKey = 'scifilens.account_api_base_url';
+  static const _sessionTokenKey = 'scifilens.session_token';
+  static const _sessionUserKey = 'scifilens.session_user';
+  static const _secureStorage = FlutterSecureStorage();
+  static const _googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+  );
+  static Future<void>? _googleInitialization;
 
   AuthService(this._api);
 
@@ -31,12 +42,52 @@ class AuthService {
 
   AuthUser? get currentUser => _currentUser;
   bool get isConfigured => _api.isConfigured;
+  bool get isGoogleConfigured => _googleServerClientId.isNotEmpty;
   String get configuredBaseUrl => _api.baseUrl;
 
   Future<void> loadSavedConfiguration() async {
     final preferences = await SharedPreferences.getInstance();
     final saved = preferences.getString(_baseUrlKey);
     if (saved != null && saved.isNotEmpty) _api.setBaseUrl(saved);
+  }
+
+  /// Restores a still-valid session from encrypted device storage.
+  Future<void> restoreSession() async {
+    await loadSavedConfiguration();
+    try {
+      final token = await _secureStorage.read(key: _sessionTokenKey);
+      final userJson = await _secureStorage.read(key: _sessionUserKey);
+      if (token == null || userJson == null || !_isTokenValid(token)) {
+        await _clearSavedSession();
+        return;
+      }
+      final decoded = jsonDecode(userJson);
+      if (decoded is! Map<String, dynamic>) {
+        await _clearSavedSession();
+        return;
+      }
+      _api.setToken(token);
+      _currentUser = AuthUser.fromJson(decoded);
+    } catch (_) {
+      // A damaged or unavailable local session should leave guest browsing usable.
+      _api.setToken(null);
+      _currentUser = null;
+    }
+  }
+
+  bool _isTokenValid(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return false;
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      final expiresAt = payload is Map<String, dynamic> ? payload['exp'] : null;
+      return expiresAt is num &&
+          DateTime.now().millisecondsSinceEpoch ~/ 1000 < expiresAt;
+    } on Object {
+      return false;
+    }
   }
 
   Future<void> configureBaseUrl(String value) async {
@@ -95,6 +146,35 @@ class AuthService {
     return _acceptSession(result);
   }
 
+  Future<AuthUser> loginWithGoogle() async {
+    if (!isConfigured) {
+      throw const ApiException(
+        'Connect the SciFiLens account server before using Google sign-in.',
+      );
+    }
+    if (_googleServerClientId.isEmpty) {
+      throw const ApiException(
+        'Google sign-in is not configured for this build yet. A Google web OAuth client ID is required.',
+      );
+    }
+    _googleInitialization ??= GoogleSignIn.instance.initialize(
+      serverClientId: _googleServerClientId,
+    );
+    await _googleInitialization;
+    final account = await GoogleSignIn.instance.authenticate();
+    final idToken = account.authentication.idToken;
+    if (idToken == null || idToken.isEmpty) {
+      throw const ApiException(
+        'Google did not return an identity token. Check the Android OAuth setup and try again.',
+      );
+    }
+    final result = await _api.post(
+      '/v1/auth/google',
+      body: {'idToken': idToken},
+    );
+    return _acceptSession(result);
+  }
+
   Future<AuthUser> updateDisplayName(String displayName) async {
     final result = await _api.put(
       '/v1/profile',
@@ -107,10 +187,11 @@ class AuthService {
       );
     }
     _currentUser = AuthUser.fromJson(user);
+    await _saveCurrentSession();
     return _currentUser!;
   }
 
-  AuthUser _acceptSession(Map<String, dynamic> result) {
+  Future<AuthUser> _acceptSession(Map<String, dynamic> result) async {
     final token = result['accessToken'] as String?;
     final user = result['user'];
     if (token == null || user is! Map<String, dynamic>) {
@@ -120,11 +201,33 @@ class AuthService {
     }
     _api.setToken(token);
     _currentUser = AuthUser.fromJson(user);
+    await _saveCurrentSession();
     return _currentUser!;
   }
 
-  void logout() {
+  Future<void> _saveCurrentSession() async {
+    final user = _currentUser;
+    final token = _api.token;
+    if (user == null || token == null) return;
+    await _secureStorage.write(key: _sessionTokenKey, value: token);
+    await _secureStorage.write(
+      key: _sessionUserKey,
+      value: jsonEncode({
+        'id': user.id,
+        'email': user.email,
+        'displayName': user.displayName,
+      }),
+    );
+  }
+
+  Future<void> _clearSavedSession() async {
+    await _secureStorage.delete(key: _sessionTokenKey);
+    await _secureStorage.delete(key: _sessionUserKey);
+  }
+
+  Future<void> logout() async {
     _api.setToken(null);
     _currentUser = null;
+    await _clearSavedSession();
   }
 }

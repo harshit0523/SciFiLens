@@ -42,6 +42,7 @@ const recentMovies = <Movie>[
     ],
     relatedMovieIds: ['the-martian', 'interstellar', 'arrival'],
     poster: '🚀',
+    posterUrl: 'https://m.media-amazon.com/images/M/MV5BNTkwNzJiYTctNzI3NC00NjE1LTlhYjktY2Q5MTdmMWFmNzcxXkEyXkFqcGc%40._V1_QL75_UX5530_.jpg',
     color: 0xFF31506B,
   ),
   Movie(
@@ -84,6 +85,7 @@ const recentMovies = <Movie>[
     ],
     relatedMovieIds: ['the-martian', 'gattaca', 'interstellar'],
     poster: '🧬',
+    posterUrl: 'https://s3.amazonaws.com/nightjarprod/content/uploads/sites/130/2024/01/15104623/MKY17_VERT_TSR_2764x4096_DOM_NIRD_REV-scaled.jpg',
     color: 0xFF475365,
   ),
   Movie(
@@ -125,6 +127,7 @@ const recentMovies = <Movie>[
     ],
     relatedMovieIds: ['her', 'big-hero-6', 'i-robot'],
     poster: '🤖',
+    posterUrl: 'https://assets.gadgets360cdn.com/pricee/assets/product/202501/The_Electric_State_Poster_1_1735897400.jpg',
     color: 0xFF385A73,
   ),
   Movie(
@@ -166,6 +169,7 @@ const recentMovies = <Movie>[
     ],
     relatedMovieIds: ['interstellar', 'arrival', 'project-hail-mary-2026'],
     poster: '🌠',
+    posterUrl: 'https://images.flickdirect.com/movies/fantastic-four-mcu/fantastic-four-mcu-poster.jpg',
     color: 0xFF6A4F77,
   ),
 ];

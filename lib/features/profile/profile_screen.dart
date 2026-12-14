@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import '../../core/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../services/app_services.dart';
@@ -17,14 +20,43 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  static const _photoPathKey = 'scifilens.profile_photo_path';
   late Future<_ProfileData> _profileFuture;
   bool _busy = false;
+  String? _photoData;
 
   @override
   void initState() {
     super.initState();
     _profileFuture = _loadProfile();
     unawaited(_refreshAccountConfiguration());
+    unawaited(_loadProfilePhoto());
+  }
+
+  Future<void> _loadProfilePhoto() async {
+    final preferences = await SharedPreferences.getInstance();
+    final photo = preferences.getString(_photoPathKey);
+    if (photo != null && mounted) {
+      setState(() => _photoData = photo);
+    }
+  }
+
+  Future<void> _pickProfilePhoto() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 640,
+        maxHeight: 640,
+        imageQuality: 86,
+      );
+      if (picked == null) return;
+      final photoData = base64Encode(await picked.readAsBytes());
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(_photoPathKey, photoData);
+      if (mounted) setState(() => _photoData = photoData);
+    } catch (error) {
+      if (mounted) _showMessage('Could not add profile photo: $error');
+    }
   }
 
   Future<void> _refreshAccountConfiguration() async {
@@ -114,6 +146,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const SizedBox(height: 20),
             const _QuizPreferenceCard(),
+            const SizedBox(height: 12),
+            const _AppearanceCard(),
             const SizedBox(height: 20),
             Text('Saved movies', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -199,10 +233,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Offline data stays on this device. A signed-in session uses your separately configured SciFiLens backend.',
               style: TextStyle(
-                color: Colors.white54,
+                color: AppTheme.mutedText(context),
                 fontSize: 12,
                 height: 1.5,
               ),
@@ -220,12 +254,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.all(17),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 25,
-              backgroundColor: AppTheme.cyan.withValues(alpha: 0.16),
-              child: Icon(
-                user == null ? Icons.person_outline : Icons.person,
-                color: AppTheme.cyan,
+            InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _pickProfilePhoto,
+              child: Stack(
+                children: [
+                  CircleAvatar(
+                    radius: 27,
+                    foregroundImage: _photoData == null
+                        ? null
+                        : MemoryImage(base64Decode(_photoData!)),
+                    backgroundColor: AppTheme.cyan.withValues(alpha: 0.16),
+                    child: Icon(
+                      user == null ? Icons.person_outline : Icons.person,
+                      color: AppTheme.cyan,
+                    ),
+                  ),
+                  const Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: CircleAvatar(
+                      radius: 10,
+                      backgroundColor: AppTheme.cyan,
+                      child: Icon(Icons.edit, size: 11, color: Colors.black),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 13),
@@ -242,29 +296,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     user?.email ??
                         (AppServices.auth.isConfigured
                             ? 'Sign in to sync your account'
-                            : 'Guest mode · account server not set up'),
-                    style: const TextStyle(color: Colors.white60, fontSize: 12),
+                            : 'Guest mode · sign in is available when accounts are connected'),
+                    style: TextStyle(
+                      color: AppTheme.mutedText(context),
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),
             ),
             if (user == null)
-              Row(
+              Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextButton(
                     onPressed: _busy ? null : _showAuthDialog,
-                    child: Text(
-                      _busy
-                          ? 'Please wait'
-                          : AppServices.auth.isConfigured
-                          ? 'Sign in'
-                          : 'Set up sign in',
-                    ),
+                    child: Text(_busy ? 'Please wait' : 'Sign in'),
                   ),
-                  if (AppServices.auth.isConfigured)
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => _showAuthDialog(register: true),
+                    child: const Text('Create account'),
+                  ),
+                  if (!AppServices.auth.isConfigured)
                     IconButton(
-                      tooltip: 'Change account server',
+                      tooltip: 'Connect account service',
                       onPressed: _busy ? null : _configureAccountServer,
                       icon: const Icon(Icons.settings_outlined),
                     ),
@@ -278,7 +335,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               IconButton(
                 tooltip: 'Sign out',
-                onPressed: () => setState(() => AppServices.auth.logout()),
+                onPressed: () async {
+                  await AppServices.auth.logout();
+                  if (mounted) setState(() {});
+                },
                 icon: const Icon(Icons.logout),
               ),
             ],
@@ -324,22 +384,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ),
   );
 
-  Future<void> _showAuthDialog() async {
+  Future<void> _showAuthDialog({bool register = false}) async {
     await AppServices.auth.loadSavedConfiguration();
     if (!mounted) return;
-    if (!AppServices.auth.isConfigured) {
-      final configured = await _configureAccountServer();
-      if (!configured || !mounted) return;
-    }
     final result = await showDialog<_AuthFormResult>(
       context: context,
-      builder: (context) => const _AuthDialog(),
+      builder: (context) => _AuthDialog(
+        initialRegister: register,
+        accountServiceConfigured: AppServices.auth.isConfigured,
+        googleClientConfigured: AppServices.auth.isGoogleConfigured,
+      ),
     );
     if (result == null) return;
 
     setState(() => _busy = true);
     try {
-      if (result.isRegister) {
+      if (result.isGoogle) {
+        await AppServices.auth.loginWithGoogle();
+      } else if (result.isRegister) {
         await AppServices.auth.register(
           name: result.name,
           email: result.email,
@@ -371,7 +433,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (error) {
       if (mounted) {
         setState(() => _profileFuture = _loadProfile());
-        _showMessage(error.toString());
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Could not sign in'),
+            content: Text(error.toString()),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -441,45 +515,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _editDisplayName() async {
     final current = AppServices.auth.currentUser;
     if (current == null) return;
-    final controller = TextEditingController(text: current.displayName);
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Display name'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          maxLength: 60,
-          decoration: const InputDecoration(labelText: 'Name'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = controller.text.trim();
-              if (value.isEmpty) return;
-              Navigator.pop(context, value);
-            },
-            child: const Text('Save'),
-          ),
-        ],
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) =>
+            _EditDisplayNameScreen(initialName: current.displayName),
       ),
     );
-    controller.dispose();
-    if (name == null) return;
-
-    setState(() => _busy = true);
-    try {
-      await AppServices.auth.updateDisplayName(name);
-      if (mounted) setState(() {});
-    } catch (error) {
-      if (mounted) _showMessage('Could not update profile: $error');
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    if (updated == true && mounted) {
+      setState(() {});
+      _showMessage('Display name updated.');
     }
   }
 
@@ -494,6 +538,87 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final date = parsed.toLocal();
     return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
   }
+}
+
+class _EditDisplayNameScreen extends StatefulWidget {
+  const _EditDisplayNameScreen({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_EditDisplayNameScreen> createState() => _EditDisplayNameScreenState();
+}
+
+class _EditDisplayNameScreenState extends State<_EditDisplayNameScreen> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialName,
+  );
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _controller.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'Enter a name before saving.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await AppServices.auth.updateDisplayName(name);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Could not update your name. $error';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Edit display name')),
+    body: ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text('Choose the name shown on your SciFiLens profile.'),
+        const SizedBox(height: 18),
+        TextField(
+          controller: _controller,
+          autofocus: true,
+          maxLength: 60,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _saving ? null : _save(),
+          decoration: InputDecoration(
+            labelText: 'Display name',
+            errorText: _error,
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: _saving ? null : _save,
+          icon: _saving
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.check_rounded),
+          label: Text(_saving ? 'Saving…' : 'Save name'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _ProfileData {
@@ -558,11 +683,44 @@ class _QuizPreferenceCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'This setting is stored locally and preselected in quizzes.',
-            style: TextStyle(color: Colors.white54, fontSize: 11),
+            style: TextStyle(color: AppTheme.mutedText(context), fontSize: 11),
           ),
         ],
+      ),
+    ),
+  );
+}
+
+class _AppearanceCard extends StatelessWidget {
+  const _AppearanceCard();
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: AppServices.theme,
+    builder: (context, _) => Card(
+      child: SwitchListTile.adaptive(
+        secondary: Icon(
+          AppServices.theme.isDark
+              ? Icons.dark_mode_outlined
+              : Icons.light_mode_outlined,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        title: const Text('Dark mode'),
+        subtitle: Text(AppServices.theme.isDark ? 'On' : 'Off · light theme'),
+        value: AppServices.theme.isDark,
+        onChanged: (value) async {
+          try {
+            await AppServices.theme.setDark(value);
+          } catch (error) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Could not save appearance: $error')),
+              );
+            }
+          }
+        },
       ),
     ),
   );
@@ -592,8 +750,8 @@ class _StatCard extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             label,
-            style: const TextStyle(
-              color: Colors.white54,
+            style: TextStyle(
+              color: AppTheme.mutedText(context),
               fontSize: 9,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.5,
@@ -620,6 +778,7 @@ class _InlineEmpty extends StatelessWidget {
 
 class _AuthFormResult {
   const _AuthFormResult({
+    this.isGoogle = false,
     required this.isRegister,
     required this.email,
     required this.password,
@@ -627,13 +786,22 @@ class _AuthFormResult {
   });
 
   final bool isRegister;
+  final bool isGoogle;
   final String email;
   final String password;
   final String name;
 }
 
 class _AuthDialog extends StatefulWidget {
-  const _AuthDialog();
+  const _AuthDialog({
+    required this.initialRegister,
+    required this.accountServiceConfigured,
+    required this.googleClientConfigured,
+  });
+
+  final bool initialRegister;
+  final bool accountServiceConfigured;
+  final bool googleClientConfigured;
 
   @override
   State<_AuthDialog> createState() => _AuthDialogState();
@@ -644,7 +812,7 @@ class _AuthDialogState extends State<_AuthDialog> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _register = false;
+  late bool _register = widget.initialRegister;
   bool _obscure = true;
 
   @override
@@ -664,10 +832,19 @@ class _AuthDialogState extends State<_AuthDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (!widget.accountServiceConfigured) ...[
+              const Text(
+                'Your account server is not connected yet. Add its URL using the settings button on your profile before signing in.',
+                style: TextStyle(color: Colors.orangeAccent, fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (_register) ...[
               TextFormField(
                 controller: _name,
-                decoration: const InputDecoration(labelText: 'Display name'),
+                decoration: const InputDecoration(
+                  labelText: 'Username / display name',
+                ),
                 textCapitalization: TextCapitalization.words,
                 validator: (value) => value == null || value.trim().isEmpty
                     ? 'Enter a display name'
@@ -722,6 +899,57 @@ class _AuthDialogState extends State<_AuthDialog> {
                     : 'New here? Create an account',
               ),
             ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(child: Divider()),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    'OR',
+                    style: TextStyle(color: AppTheme.mutedText(context)),
+                  ),
+                ),
+                Expanded(child: Divider()),
+              ],
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () {
+                if (!widget.accountServiceConfigured ||
+                    !widget.googleClientConfigured) {
+                  showDialog<void>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Google sign-in needs setup'),
+                      content: Text(
+                        !widget.accountServiceConfigured
+                            ? 'Connect the SciFiLens account API in Profile settings first.'
+                            : 'This app build is missing the Google Web OAuth client ID. Add GOOGLE_SERVER_CLIENT_ID to the Flutter build command, then rebuild and install the APK.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('OK'),
+                        ),
+                      ],
+                    ),
+                  );
+                  return;
+                }
+                Navigator.pop(
+                  context,
+                  const _AuthFormResult(
+                    isGoogle: true,
+                    isRegister: false,
+                    email: '',
+                    password: '',
+                  ),
+                );
+              },
+              icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
+              label: const Text('Continue with Google'),
+            ),
           ],
         ),
       ),
@@ -737,6 +965,7 @@ class _AuthDialogState extends State<_AuthDialog> {
           Navigator.pop(
             context,
             _AuthFormResult(
+              isGoogle: false,
               isRegister: _register,
               name: _name.text.trim(),
               email: _email.text.trim(),

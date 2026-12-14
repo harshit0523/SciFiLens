@@ -48,9 +48,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 5),
-            const Text(
+            Text(
               'Imagine, interact, and experiment.',
-              style: TextStyle(color: Colors.white60),
+              style: TextStyle(color: AppTheme.mutedText(context)),
             ),
             const SizedBox(height: 14),
             TabBar(
@@ -177,7 +177,7 @@ class _WhatIfTabState extends State<_WhatIfTab> {
         const SizedBox(height: 10),
         Text(
           'Showing ${scenarios.length} of ${widget.catalog.scenarios.length} theoretical scenarios',
-          style: const TextStyle(color: Colors.white60, fontSize: 12),
+          style: TextStyle(color: AppTheme.mutedText(context), fontSize: 12),
         ),
         const SizedBox(height: 10),
         if (scenarios.isEmpty)
@@ -274,7 +274,7 @@ class _ScenarioCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     '${scenario.category} · ${scenario.classification}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.purple,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
@@ -285,8 +285,8 @@ class _ScenarioCard extends StatelessWidget {
                     scenario.intro,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white60,
+                    style: TextStyle(
+                      color: AppTheme.mutedText(context),
                       fontSize: 12,
                       height: 1.4,
                     ),
@@ -294,7 +294,7 @@ class _ScenarioCard extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: Colors.white54),
+            Icon(Icons.chevron_right, color: AppTheme.mutedText(context)),
           ],
         ),
       ),
@@ -389,7 +389,7 @@ class _ExperimentsTabState extends State<_ExperimentsTab> {
         const SizedBox(height: 9),
         Text(
           'Showing ${activities.length} of ${widget.catalog.labActivities.length} website simulators',
-          style: const TextStyle(color: Colors.white60, fontSize: 12),
+          style: TextStyle(color: AppTheme.mutedText(context), fontSize: 12),
         ),
         const SizedBox(height: 9),
         if (activities.isEmpty && experiments.isEmpty)
@@ -436,8 +436,8 @@ class _ExperimentsTabState extends State<_ExperimentsTab> {
                               activity.description,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white60,
+                              style: TextStyle(
+                                color: AppTheme.mutedText(context),
                                 fontSize: 12,
                               ),
                             ),
@@ -452,7 +452,10 @@ class _ExperimentsTabState extends State<_ExperimentsTab> {
                           ],
                         ),
                       ),
-                      const Icon(Icons.chevron_right, color: Colors.white54),
+                      Icon(
+                        Icons.chevron_right,
+                        color: AppTheme.mutedText(context),
+                      ),
                     ],
                   ),
                 ),
@@ -492,8 +495,8 @@ class _ExperimentsTabState extends State<_ExperimentsTab> {
                                 experiment.objective,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white60,
+                                style: TextStyle(
+                                  color: AppTheme.mutedText(context),
                                   fontSize: 12,
                                 ),
                               ),
@@ -510,7 +513,10 @@ class _ExperimentsTabState extends State<_ExperimentsTab> {
                             ],
                           ),
                         ),
-                        const Icon(Icons.chevron_right, color: Colors.white54),
+                        Icon(
+                          Icons.chevron_right,
+                          color: AppTheme.mutedText(context),
+                        ),
                       ],
                     ),
                   ),
@@ -667,9 +673,9 @@ class _SimulatorTabState extends State<_SimulatorTab>
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(18, 5, 18, 24),
     children: [
-      const Text(
+      Text(
         'Change a variable and see how the model responds. These are simplified learning models, not precision engineering tools.',
-        style: TextStyle(color: Colors.white60, height: 1.45),
+        style: TextStyle(color: AppTheme.mutedText(context), height: 1.45),
       ),
       const SizedBox(height: 14),
       _modeSelector(),
@@ -726,9 +732,9 @@ class _SimulatorTabState extends State<_SimulatorTab>
         ),
       ),
       const SizedBox(height: 12),
-      const Card(
+      Card(
         child: Padding(
-          padding: EdgeInsets.all(15),
+          padding: const EdgeInsets.all(15),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -738,7 +744,7 @@ class _SimulatorTabState extends State<_SimulatorTab>
                 child: Text(
                   'Simulations simplify real systems to make one relationship easier to explore. They are educational demonstrations, not predictions for real-world engineering.',
                   style: TextStyle(
-                    color: Colors.white60,
+                    color: AppTheme.mutedText(context),
                     fontSize: 12,
                     height: 1.45,
                   ),
@@ -861,44 +867,52 @@ class _SimulatorTabState extends State<_SimulatorTab>
     _ => Icons.blur_circular_rounded,
   };
 
-  Widget _liveEquation() => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: AppTheme.cyan.withValues(alpha: 0.07),
-      borderRadius: BorderRadius.circular(15),
-      border: Border.all(color: AppTheme.cyan.withValues(alpha: 0.2)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'LIVE EQUATION',
-          style: TextStyle(
-            color: AppTheme.cyan,
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1,
+  Widget _liveEquation() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? AppTheme.cyan : const Color(0xFF087D91);
+    final foreground = isDark ? Colors.white : const Color(0xFF162235);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: accent.withValues(alpha: 0.24)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'LIVE EQUATION',
+            style: TextStyle(
+              color: accent,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        FormulaText(
-          text: _equation,
-          isFormula: true,
-          color: Colors.white,
-          fontSize: 16,
-        ),
-        const SizedBox(height: 7),
-        Text(
-          'Change the controls below and watch the measured result update.',
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.58),
-            fontSize: 11,
+          const SizedBox(height: 8),
+          FormulaText(
+            text: _equation,
+            isFormula: true,
+            color: foreground,
+            fontSize: 16,
           ),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 7),
+          Text(
+            'Change the controls below and watch the measured result update.',
+            style: TextStyle(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.72)
+                  : const Color(0xFF52627A),
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _visualization() {
     switch (_selected) {
       case 0:
@@ -1317,7 +1331,9 @@ class _SimulatorTabState extends State<_SimulatorTab>
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(17),
-      color: AppTheme.raisedSurface,
+      color: Theme.of(context).brightness == Brightness.dark
+          ? Theme.of(context).colorScheme.surfaceContainerHighest
+          : const Color(0xFFEAF0F7),
     ),
     child: Row(
       children: [
@@ -1329,13 +1345,19 @@ class _SimulatorTabState extends State<_SimulatorTab>
             children: [
               Row(
                 children: [
-                  Icon(icon, size: 15, color: AppTheme.cyan),
+                  Icon(
+                    icon,
+                    size: 15,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppTheme.cyan
+                        : const Color(0xFF087D91),
+                  ),
                   const SizedBox(width: 5),
                   Expanded(
                     child: Text(
                       label,
-                      style: const TextStyle(
-                        color: Colors.white60,
+                      style: TextStyle(
+                        color: AppTheme.mutedText(context),
                         fontSize: 11,
                       ),
                     ),
@@ -1345,15 +1367,17 @@ class _SimulatorTabState extends State<_SimulatorTab>
               const SizedBox(height: 4),
               Text(
                 value,
-                style: Theme.of(
-                  context,
-                ).textTheme.headlineSmall?.copyWith(color: AppTheme.cyan),
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppTheme.cyan
+                      : const Color(0xFF087D91),
+                ),
               ),
               const SizedBox(height: 3),
               Text(
                 detail,
-                style: const TextStyle(
-                  color: Colors.white54,
+                style: TextStyle(
+                  color: AppTheme.mutedText(context),
                   fontSize: 10,
                   height: 1.4,
                 ),
