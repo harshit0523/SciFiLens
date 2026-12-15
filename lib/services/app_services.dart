@@ -1,5 +1,6 @@
-import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/material.dart';
 import 'api_client.dart';
 import 'auth_service.dart';
 import 'cloud_sync_service.dart';
@@ -14,7 +15,35 @@ class AppServices {
   static final cloud = CloudSyncService(api);
   static final progress = ProgressRepository();
   static final preferences = UserPreferences(progress);
+  static final theme = ThemePreference();
   static final content = ContentRepository();
+}
+
+class ThemePreference extends ChangeNotifier {
+  static const _key = 'scifilens.theme_mode';
+  ThemeMode _mode = ThemeMode.dark;
+
+  ThemeMode get mode => _mode;
+  bool get isDark => _mode == ThemeMode.dark;
+
+  Future<void> load() async {
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getString(_key);
+    final next = saved == 'light' ? ThemeMode.light : ThemeMode.dark;
+    if (next != _mode) {
+      _mode = next;
+      notifyListeners();
+    }
+  }
+
+  Future<void> setDark(bool value) async {
+    final next = value ? ThemeMode.dark : ThemeMode.light;
+    if (next == _mode) return;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_key, value ? 'dark' : 'light');
+    _mode = next;
+    notifyListeners();
+  }
 }
 
 class UserPreferences extends ChangeNotifier {

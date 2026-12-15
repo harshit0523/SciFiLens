@@ -28,6 +28,7 @@ class ApiClient {
   bool get isConfigured => _baseUrl.isNotEmpty;
 
   void setToken(String? token) => _token = token;
+  String? get token => _token;
   void setBaseUrl(String? value) => _runtimeBaseUrl = value;
 
   Future<Map<String, dynamic>> get(String path) => _send('GET', path);
@@ -49,7 +50,7 @@ class ApiClient {
   }) async {
     if (!isConfigured) {
       throw const ApiException(
-        'Account service is not configured. Browse as a guest or set API_BASE_URL.',
+        'Email sign-in is not connected yet. SciFiLens needs its account service to be deployed and configured first.',
       );
     }
 

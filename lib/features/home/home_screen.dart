@@ -31,7 +31,29 @@ class HomeScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
       children: [
         _HeroPanel(onExplore: () => onNavigate(3)),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
+        SectionHeading(
+          title: 'Recent science-fiction films',
+          subtitle: 'Newer stories, with the science behind them.',
+          actionLabel: 'All movies',
+          onAction: () => onNavigate(1),
+        ),
+        SizedBox(
+          height: 210,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: math.min(recentMovies.length, 10),
+            separatorBuilder: (_, _) => const SizedBox(width: 11),
+            itemBuilder: (context, index) {
+              final movie = recentMovies[index];
+              return _RecentMovieCard(
+                movie: movie,
+                onTap: () => _showMovie(context, movie, catalog.movies),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 18),
         const SectionHeading(
           title: 'Choose your next discovery',
           subtitle: 'A universe of stories, grounded in science.',
@@ -97,27 +119,6 @@ class HomeScreen extends StatelessWidget {
           onTap: () => _showMovie(context, featuredMovie, catalog.movies),
         ),
         const SizedBox(height: 16),
-        SectionHeading(
-          title: 'Recent science-fiction films',
-          subtitle: 'Newer stories, with the science behind them.',
-          actionLabel: 'All movies',
-          onAction: () => onNavigate(1),
-        ),
-        SizedBox(
-          height: 232,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: math.min(recentMovies.length, 10),
-            separatorBuilder: (_, _) => const SizedBox(width: 11),
-            itemBuilder: (context, index) {
-              final movie = recentMovies[index];
-              return _RecentMovieCard(
-                movie: movie,
-                onTap: () => _showMovie(context, movie, catalog.movies),
-              );
-            },
-          ),
-        ),
         const SizedBox(height: 8),
         SectionHeading(
           title: 'Science worth knowing',
@@ -202,7 +203,7 @@ class HomeScreen extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(20),
             onTap: () => onNavigate(4),
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(18),
               child: Row(
                 children: [
@@ -216,7 +217,10 @@ class HomeScreen extends StatelessWidget {
                         SizedBox(height: 4),
                         Text(
                           'Take a science quiz and track your progress.',
-                          style: TextStyle(color: Colors.white60, fontSize: 12),
+                          style: TextStyle(
+                            color: AppTheme.mutedText(context),
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
@@ -321,84 +325,97 @@ class _HeroPanelState extends State<_HeroPanel>
   }
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(22),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(26),
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF142D49), Color(0xFF111827), Color(0xFF171432)],
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final foreground = isDark ? Colors.white : const Color(0xFF162235);
+    final accent = isDark ? AppTheme.cyan : const Color(0xFF087D91);
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? const [Color(0xFF142D49), Color(0xFF111827), Color(0xFF171432)]
+              : const [Color(0xFFE6F7FB), Color(0xFFF5F3FF), Color(0xFFFFFFFF)],
+        ),
+        border: Border.all(color: accent.withValues(alpha: 0.22)),
       ),
-      border: Border.all(color: AppTheme.cyan.withValues(alpha: 0.18)),
-    ),
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(26),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: AnimatedBuilder(
-              animation: _twinkle,
-              builder: (context, _) => CustomPaint(
-                painter: _StarfieldPainter(progress: _twinkle.value),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _twinkle,
+                builder: (context, _) => CustomPaint(
+                  painter: _StarfieldPainter(progress: _twinkle.value),
+                ),
               ),
             ),
-          ),
-          Positioned(
-            right: -25,
-            top: 0,
-            child: Icon(
-              Icons.blur_on_rounded,
-              size: 150,
-              color: AppTheme.cyan.withValues(alpha: 0.08),
+            Positioned(
+              right: -25,
+              top: 0,
+              child: Icon(
+                Icons.blur_on_rounded,
+                size: 150,
+                color: accent.withValues(alpha: isDark ? 0.08 : 0.07),
+              ),
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.cyan.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                child: const Text(
-                  '✦  CINEMA MEETS SCIENCE',
-                  style: TextStyle(
-                    color: AppTheme.cyan,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                  child: Text(
+                    '✦  CINEMA MEETS SCIENCE',
+                    style: TextStyle(
+                      color: accent,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 19),
-              Text(
-                'Wonder what’s\nreally possible?',
-                style: Theme.of(
-                  context,
-                ).textTheme.headlineMedium?.copyWith(height: 1.1),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Explore the real science behind the stories that take us beyond the stars.',
-                style: TextStyle(color: Colors.white70, height: 1.45),
-              ),
-              const SizedBox(height: 18),
-              FilledButton.icon(
-                onPressed: widget.onExplore,
-                icon: const Icon(Icons.explore_rounded, size: 18),
-                label: const Text('Explore WHAT IF?'),
-              ),
-            ],
-          ),
-        ],
+                const SizedBox(height: 13),
+                Text(
+                  'Wonder what’s really possible?',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    color: foreground,
+                    height: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Explore the real science behind stories beyond the stars.',
+                  style: TextStyle(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.82)
+                        : const Color(0xFF43536A),
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: widget.onExplore,
+                  icon: const Icon(Icons.explore_rounded, size: 18),
+                  label: const Text('Explore WHAT IF?'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _RecentMovieCard extends StatelessWidget {
@@ -426,7 +443,10 @@ class _RecentMovieCard extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [Color(movie.color), AppTheme.raisedSurface],
+                      colors: [
+                        Color(movie.color),
+                        Theme.of(context).colorScheme.surface,
+                      ],
                     ),
                   ),
                   child: movie.posterUrl == null
@@ -458,10 +478,7 @@ class _RecentMovieCard extends StatelessWidget {
                     movie.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 3),
                   Text(
@@ -559,7 +576,10 @@ class _MovieHighlight extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(movie.color), AppTheme.surface],
+                colors: [
+                  Color(movie.color),
+                  Theme.of(context).colorScheme.surface,
+                ],
               ),
             ),
             child: movie.posterUrl == null
@@ -598,14 +618,20 @@ class _MovieHighlight extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     '${movie.year}  ·  ${movie.genre}',
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                    style: TextStyle(
+                      color: AppTheme.mutedText(context),
+                      fontSize: 12,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     movie.science,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    style: TextStyle(
+                      color: AppTheme.mutedText(context),
+                      fontSize: 12,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   const Row(
@@ -626,9 +652,12 @@ class _MovieHighlight extends StatelessWidget {
               ),
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(right: 14),
-            child: Icon(Icons.chevron_right_rounded, color: Colors.white54),
+            child: Icon(
+              Icons.chevron_right_rounded,
+              color: AppTheme.mutedText(context),
+            ),
           ),
         ],
       ),
@@ -692,8 +721,8 @@ class _HomeContentCard extends StatelessWidget {
                     description,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white60,
+                    style: TextStyle(
+                      color: AppTheme.mutedText(context),
                       fontSize: 12,
                       height: 1.4,
                     ),
@@ -701,7 +730,7 @@ class _HomeContentCard extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: Colors.white54),
+            Icon(Icons.chevron_right, color: AppTheme.mutedText(context)),
           ],
         ),
       ),
@@ -750,7 +779,10 @@ class _ScenarioHighlight extends StatelessWidget {
                     scenario.intro,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white60, fontSize: 12),
+                    style: TextStyle(
+                      color: AppTheme.mutedText(context),
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),

@@ -11,18 +11,34 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from google.auth.exceptions import GoogleAuthError
+from google.auth.transport.requests import Request as GoogleRequest
+from google.oauth2 import id_token as google_id_token
 from pydantic import BaseModel, ConfigDict, Field
+
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+except ImportError:  # PostgreSQL support is optional for local SQLite development.
+    psycopg = None
+    dict_row = None
+
+DATABASE_INTEGRITY_ERRORS = (sqlite3.IntegrityError,) + (
+    (psycopg.IntegrityError,) if psycopg is not None else ()
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 DATABASE_PATH = Path(
     os.environ.get("SCIFILENS_DATABASE_PATH", str(ROOT / "data" / "scifilens.sqlite3"))
 )
+DATABASE_URL = os.environ.get("SCIFILENS_DATABASE_URL", "").strip()
 SCHEMA_PATH = ROOT / "schema.sql"
+POSTGRES_SCHEMA_PATH = ROOT / "schema_postgres.sql"
 PASSWORD_ROUNDS = 310_000
 TOKEN_LIFETIME_SECONDS = 60 * 60 * 24
 bearer = HTTPBearer(auto_error=False)
@@ -32,19 +48,60 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def connect_database() -> sqlite3.Connection:
+class DatabaseConnection:
+    """Small adapter that keeps endpoint SQL portable between SQLite and PostgreSQL."""
+
+    def __init__(self, connection: Any, *, postgres: bool):
+        self._connection = connection
+        self._postgres = postgres
+
+    def execute(self, query: str, parameters: tuple[Any, ...] = ()) -> Any:
+        if self._postgres:
+            query = query.replace("?", "%s")
+        return self._connection.execute(query, parameters)
+
+    def commit(self) -> None:
+        self._connection.commit()
+
+    def close(self) -> None:
+        self._connection.close()
+
+
+def connect_database() -> DatabaseConnection:
+    if DATABASE_URL:
+        if psycopg is None:
+            raise RuntimeError("Install backend requirements to use PostgreSQL.")
+        url = DATABASE_URL
+        if url.startswith("postgres://"):
+            url = "postgresql://" + url[len("postgres://") :]
+        connection = psycopg.connect(url, row_factory=dict_row)
+        return DatabaseConnection(connection, postgres=True)
+
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DATABASE_PATH, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA journal_mode = WAL")
-    return connection
+    return DatabaseConnection(connection, postgres=False)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    with connect_database() as connection:
-        connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    requires_postgres = os.environ.get("SCIFILENS_REQUIRE_POSTGRES", "").lower() == "true"
+    if requires_postgres and not DATABASE_URL:
+        raise RuntimeError("SCIFILENS_DATABASE_URL is required for this deployment.")
+    connection = connect_database()
+    try:
+        if DATABASE_URL:
+            statements = POSTGRES_SCHEMA_PATH.read_text(encoding="utf-8").split(";")
+            for statement in statements:
+                if statement.strip():
+                    connection.execute(statement)
+            connection.commit()
+        else:
+            connection._connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    finally:
+        connection.close()
     yield
 
 
@@ -78,7 +135,7 @@ def get_db():
         connection.close()
 
 
-Database = Annotated[sqlite3.Connection, Depends(get_db)]
+Database = Annotated[DatabaseConnection, Depends(get_db)]
 
 
 class RegisterRequest(BaseModel):
@@ -91,6 +148,11 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=128)
+
+
+class GoogleLoginRequest(BaseModel):
+    id_token: str = Field(alias="idToken", min_length=20, max_length=8192)
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class ProfileUpdate(BaseModel):
@@ -167,7 +229,7 @@ def current_user(
         HTTPAuthorizationCredentials | None, Depends(bearer)
     ],
     db: Database,
-) -> sqlite3.Row:
+) -> Any:
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -188,10 +250,10 @@ def current_user(
     return user
 
 
-CurrentUser = Annotated[sqlite3.Row, Depends(current_user)]
+CurrentUser = Annotated[Any, Depends(current_user)]
 
 
-def _user_json(user: sqlite3.Row) -> dict[str, str]:
+def _user_json(user: Any) -> dict[str, str]:
     return {
         "id": user["id"],
         "email": user["email"],
@@ -225,7 +287,7 @@ def _validated_email(email: str) -> str:
     return normalized
 
 
-def _session_response(user: sqlite3.Row) -> dict[str, object]:
+def _session_response(user: Any) -> dict[str, object]:
     return {"accessToken": _issue_token(user["id"]), "user": _user_json(user)}
 
 
@@ -252,7 +314,7 @@ def register(body: RegisterRequest, db: Database) -> dict[str, object]:
             ),
         )
         db.commit()
-    except sqlite3.IntegrityError as error:
+    except DATABASE_INTEGRITY_ERRORS as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="An account with this email already exists.",
@@ -275,6 +337,72 @@ def login(body: LoginRequest, db: Database) -> dict[str, object]:
             detail="Email or password is incorrect.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    return _session_response(user)
+
+
+@app.post("/v1/auth/google")
+def login_with_google(body: GoogleLoginRequest, db: Database) -> dict[str, object]:
+    client_id = os.environ.get("SCIFILENS_GOOGLE_CLIENT_ID", "").strip()
+    if not client_id:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google sign-in is not configured on the SciFiLens account server.",
+        )
+    try:
+        claims = google_id_token.verify_oauth2_token(
+            body.id_token, GoogleRequest(), audience=client_id
+        )
+    except (ValueError, GoogleAuthError) as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google sign-in could not verify this account. Please try again.",
+        ) from error
+
+    email = _validated_email(str(claims.get("email", "")))
+    if claims.get("email_verified") is not True:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Verify your Google email address before signing in.",
+        )
+    subject = str(claims.get("sub", "")).strip()
+    if not subject:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google did not provide a valid account identifier.",
+        )
+
+    user = db.execute(
+        """SELECT users.* FROM oauth_identities
+           JOIN users ON users.id = oauth_identities.user_id
+           WHERE provider = 'google' AND subject = ?""",
+        (subject,),
+    ).fetchone()
+    if user is None:
+        user = db.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+        if user is None:
+            user_id = str(uuid.uuid4())
+            display_name = str(claims.get("name", "")).strip()[:60]
+            if not display_name:
+                display_name = email.split("@", 1)[0][:60] or "Explorer"
+            db.execute(
+                """INSERT INTO users
+                   (id, email, display_name, password_hash, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    user_id,
+                    email,
+                    display_name,
+                    _hash_password(secrets.token_urlsafe(48)),
+                    utc_now(),
+                ),
+            )
+            user = db.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        db.execute(
+            """INSERT INTO oauth_identities (provider, subject, user_id, created_at)
+               VALUES ('google', ?, ?, ?)""",
+            (subject, user["id"], utc_now()),
+        )
+        db.commit()
     return _session_response(user)
 
 
@@ -328,8 +456,8 @@ def list_likes(db: Database, user: CurrentUser) -> dict[str, list[str]]:
 @app.post("/v1/profile/likes")
 def add_like(body: LikeRequest, db: Database, user: CurrentUser) -> dict[str, bool]:
     db.execute(
-        """INSERT OR IGNORE INTO concept_likes (user_id, concept_id, created_at)
-           VALUES (?, ?, ?)""",
+        """INSERT INTO concept_likes (user_id, concept_id, created_at)
+           VALUES (?, ?, ?) ON CONFLICT (user_id, concept_id) DO NOTHING""",
         (user["id"], body.concept_id, utc_now()),
     )
     db.commit()
@@ -360,8 +488,8 @@ def add_saved_movie(
     body: SavedMovieRequest, db: Database, user: CurrentUser
 ) -> dict[str, bool]:
     db.execute(
-        """INSERT OR IGNORE INTO saved_movies (user_id, movie_id, created_at)
-           VALUES (?, ?, ?)""",
+        """INSERT INTO saved_movies (user_id, movie_id, created_at)
+           VALUES (?, ?, ?) ON CONFLICT (user_id, movie_id) DO NOTHING""",
         (user["id"], body.movie_id, utc_now()),
     )
     db.commit()
