@@ -1,6 +1,6 @@
-import '../core/material.dart';
-import '../core/theme/app_theme.dart';
-import 'formula_text.dart';
+import '../core/material.dart'; // Project barrel file that re-exports the Flutter UI classes used here.
+import '../core/theme/app_theme.dart'; // Shared colors and styles so screens match the app theme.
+import 'formula_text.dart'; // Renders scientific equations as formatted math.
 
 class DetailSheet extends StatelessWidget {
   const DetailSheet({

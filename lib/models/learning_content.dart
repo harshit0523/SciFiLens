@@ -1,3 +1,4 @@
+/// Data models describe the movies, concepts, scenarios, and questions shown by the app.
 class Movie {
   const Movie({
     required this.id,
@@ -32,7 +33,9 @@ class Movie {
   final String getsWrong;
   final int color;
   final String director;
+  // Emoji/icon fallback shown when a poster URL is missing or fails to load.
   final String poster;
+  // Optional internet image URL; kept separate so offline fallback still works.
   final String? posterUrl;
   final String description;
   final double? rating;

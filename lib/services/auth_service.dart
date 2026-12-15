@@ -1,12 +1,14 @@
-import 'dart:convert';
+// Handles account registration, email/Google login, profile updates, and saved sessions.
+import 'dart:convert'; // JSON and text encoding/decoding for saved data and API messages.
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart'; // Flutter diagnostics and build-mode information.
+import 'package:flutter_secure_storage/flutter_secure_storage.dart'; // Encrypted device storage for the login session token.
+import 'package:google_sign_in/google_sign_in.dart'; // Google account sign-in UI and identity-token retrieval.
+import 'package:shared_preferences/shared_preferences.dart'; // Small local settings and cached values stored on the device.
 
-import 'api_client.dart';
+import 'api_client.dart'; // HTTP client used to send account requests to the backend.
 
+// Small model containing the signed-in user details shown in the profile.
 class AuthUser {
   const AuthUser({
     required this.id,
@@ -25,6 +27,7 @@ class AuthUser {
   );
 }
 
+// Coordinates app sign-in with the API and stores the returned session securely.
 class AuthService {
   static const _baseUrlKey = 'scifilens.account_api_base_url';
   static const _sessionTokenKey = 'scifilens.session_token';
@@ -52,6 +55,7 @@ class AuthService {
   }
 
   /// Restores a still-valid session from encrypted device storage.
+  // On app start, load the saved token and restore the user if that token has not expired.
   Future<void> restoreSession() async {
     await loadSavedConfiguration();
     try {
@@ -119,6 +123,7 @@ class AuthService {
     _api.setBaseUrl(baseUrl);
   }
 
+  // Sends new account details to the backend; the backend validates and creates the account.
   Future<AuthUser> register({
     required String name,
     required String email,
@@ -135,6 +140,7 @@ class AuthService {
     return _acceptSession(result);
   }
 
+  // Sends email/password to the backend and receives a signed-in session.
   Future<AuthUser> login({
     required String email,
     required String password,
@@ -146,6 +152,7 @@ class AuthService {
     return _acceptSession(result);
   }
 
+  // Google authenticates the person first; the API verifies its identity token and creates a session.
   Future<AuthUser> loginWithGoogle() async {
     if (!isConfigured) {
       throw const ApiException(
@@ -191,6 +198,7 @@ class AuthService {
     return _currentUser!;
   }
 
+  // Reads the API response, updates in-memory login state, and saves the session on the phone.
   Future<AuthUser> _acceptSession(Map<String, dynamic> result) async {
     final token = result['accessToken'] as String?;
     final user = result['user'];
@@ -205,6 +213,7 @@ class AuthService {
     return _currentUser!;
   }
 
+  // Secure Storage encrypts the session data so the user can remain signed in between launches.
   Future<void> _saveCurrentSession() async {
     final user = _currentUser;
     final token = _api.token;

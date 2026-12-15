@@ -1,11 +1,13 @@
-import '../../core/material.dart';
-import '../../core/theme/app_theme.dart';
-import '../../models/learning_content.dart';
-import '../../services/app_services.dart';
-import '../../services/content_repository.dart';
-import '../../widgets/detail_sheet.dart';
-import '../../widgets/empty_state.dart';
-import '../../widgets/related_movies_section.dart';
+// Movies screen: searches and filters films and opens their science details.
+import '../../core/material.dart'; // Project barrel file that re-exports the Flutter UI classes used here.
+import '../../core/theme/app_theme.dart'; // Shared colors and styles so screens match the app theme.
+import '../../models/learning_content.dart'; // Typed classes describing movies, concepts, and quiz content.
+import '../../services/app_services.dart'; // Shared app services such as account, content, and preferences.
+import '../../services/content_repository.dart'; // Loads live and cached content and converts it to app models.
+import '../../widgets/cached_poster.dart'; // Disk-cached poster with a low-memory decode size.
+import '../../widgets/detail_sheet.dart'; // Reusable bottom sheet that shows a selected item in detail.
+import '../../widgets/empty_state.dart'; // Reusable widget for clear no-results and no-saved-items messages.
+import '../../widgets/related_movies_section.dart'; // Reusable UI for films connected to a selected science concept.
 
 class MoviesScreen extends StatefulWidget {
   const MoviesScreen({required this.catalog, super.key});
@@ -223,11 +225,13 @@ class _MoviesScreenState extends State<MoviesScreen> {
               ),
             ),
             if (filtered.isEmpty)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
                 child: EmptyState(
                   title: 'No films found',
-                  message: 'Try adjusting your search or filters.',
+                  message: 'Try a shorter search or clear your filters.',
+                  actionLabel: 'Clear search and filters',
+                  onAction: _clearFilters,
                 ),
               )
             else
@@ -327,6 +331,19 @@ class _MoviesScreenState extends State<MoviesScreen> {
         results.sort((a, b) => (b.rating ?? 0).compareTo(a.rating ?? 0));
     }
     return results;
+  }
+
+  // Restore the default search and filter values so users can find films again.
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _genre = 'All genres';
+      _year = 'All years';
+      _concept = 'All science topics';
+      _accuracy = 'Any accuracy';
+      _sort = 'Popularity';
+    });
   }
 
   Future<void> _toggleSaved(Movie movie) async {
@@ -455,19 +472,13 @@ class _MovieCard extends StatelessWidget {
                       height: posterHeight,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(9),
+                        // Prefer the real poster; show the movie emoji if it is unavailable.
                         child: movie.posterUrl == null
                             ? _posterFallback()
-                            : Image.network(
-                                movie.posterUrl!,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => _posterFallback(),
-                                loadingBuilder: (context, child, progress) {
-                                  if (progress == null) return child;
-                                  return _posterFallback(
-                                    loading: true,
-                                    progress: progress,
-                                  );
-                                },
+                            : CachedPoster(
+                                imageUrl: movie.posterUrl!,
+                                logicalWidth: posterWidth,
+                                fallback: _posterFallback(),
                               ),
                       ),
                     ),
@@ -583,14 +594,14 @@ class _MovieCard extends StatelessWidget {
     ),
   );
 
-  Widget _posterFallback({bool loading = false, ImageChunkEvent? progress}) =>
-      Container(
-        color: Color(movie.color).withValues(alpha: 0.75),
-        alignment: Alignment.center,
-        child: loading
-            ? const CircularProgressIndicator(strokeWidth: 2)
-            : Text(movie.poster, style: const TextStyle(fontSize: 48)),
-      );
+  // Displays a loading indicator or the emoji icon when a poster cannot be shown.
+  Widget _posterFallback({bool loading = false}) => Container(
+    color: Color(movie.color).withValues(alpha: 0.75),
+    alignment: Alignment.center,
+    child: loading
+        ? const CircularProgressIndicator(strokeWidth: 2)
+        : Text(movie.poster, style: const TextStyle(fontSize: 48)),
+  );
 }
 
 class _MetaLabel extends StatelessWidget {

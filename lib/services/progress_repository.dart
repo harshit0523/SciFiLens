@@ -1,7 +1,9 @@
-import 'dart:convert';
+// Stores local likes, saved movies, quiz scores, and quiz preferences.
+import 'dart:convert'; // JSON and text encoding/decoding for saved data and API messages.
 
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // Small local settings and cached values stored on the device.
 
+// SharedPreferences repository for small local values such as likes and quiz history.
 class ProgressRepository {
   static const _likesKey = 'liked_concepts';
   static const _savedMoviesKey = 'saved_movies';
@@ -32,6 +34,7 @@ class ProgressRepository {
   Future<bool> toggleSavedMovie(String id) async =>
       _toggle(_savedMoviesKey, id);
 
+  // Set-based toggle avoids duplicate IDs and returns whether the item is now saved.
   Future<bool> _toggle(String key, String id) async {
     final preferences = await SharedPreferences.getInstance();
     final values = (preferences.getStringList(key) ?? <String>[]).toSet();

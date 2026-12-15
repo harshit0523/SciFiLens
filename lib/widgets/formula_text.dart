@@ -1,5 +1,5 @@
-import '../core/material.dart';
-import 'package:flutter_math_fork/flutter_math.dart';
+import '../core/material.dart'; // Project barrel file that re-exports the Flutter UI classes used here.
+import 'package:flutter_math_fork/flutter_math.dart'; // Displays equations using LaTeX-style math notation.
 
 /// Renders ordinary prose with delimited TeX and full equations as math.
 class FormulaText extends StatelessWidget {

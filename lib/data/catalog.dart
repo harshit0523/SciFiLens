@@ -1,4 +1,5 @@
-import '../models/learning_content.dart';
+// Bundled starter content lets core movie and science pages work offline.
+import '../models/learning_content.dart'; // Typed classes describing movies, concepts, and quiz content.
 
 const movies = <Movie>[
   Movie(

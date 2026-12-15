@@ -1,14 +1,15 @@
-import 'dart:async';
-import 'dart:convert';
+// Profile screen: manages account actions, preferences, saved items, and quiz history.
+import 'dart:async'; // Dart asynchronous tools such as Future, Timer, and unawaited work.
+import 'dart:convert'; // JSON and text encoding/decoding for saved data and API messages.
 
-import '../../core/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/material.dart'; // Project barrel file that re-exports the Flutter UI classes used here.
+import 'package:image_picker/image_picker.dart'; // Opens the phone image picker for a profile photo.
+import 'package:shared_preferences/shared_preferences.dart'; // Small local settings and cached values stored on the device.
 
-import '../../core/theme/app_theme.dart';
-import '../../services/app_services.dart';
-import '../../services/content_repository.dart';
-import '../../widgets/empty_state.dart';
+import '../../core/theme/app_theme.dart'; // Shared colors and styles so screens match the app theme.
+import '../../services/app_services.dart'; // Shared app services such as account, content, and preferences.
+import '../../services/content_repository.dart'; // Loads live and cached content and converts it to app models.
+import '../../widgets/empty_state.dart'; // Reusable widget for clear no-results and no-saved-items messages.
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({required this.catalog, super.key});

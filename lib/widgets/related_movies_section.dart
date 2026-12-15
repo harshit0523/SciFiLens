@@ -1,6 +1,7 @@
-import '../core/material.dart';
-import '../core/theme/app_theme.dart';
-import '../models/learning_content.dart';
+import '../core/material.dart'; // Project barrel file that re-exports the Flutter UI classes used here.
+import '../core/theme/app_theme.dart'; // Shared colors and styles so screens match the app theme.
+import '../models/learning_content.dart'; // Movie and science-content models.
+import 'cached_poster.dart'; // Cached, memory-sized remote poster widget. // Typed classes describing movies, concepts, and quiz content.
 
 List<Movie> resolveRelatedMovies(Movie movie, List<Movie> catalog) {
   String key(String value) =>
@@ -100,10 +101,10 @@ class RelatedMoviesSection extends StatelessWidget {
                                             ),
                                           ),
                                         )
-                                      : Image.network(
-                                          relatedMovie.posterUrl!,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, _, _) => Center(
+                                      : CachedPoster(
+                                          imageUrl: relatedMovie.posterUrl!,
+                                          logicalWidth: 170,
+                                          fallback: Center(
                                             child: Text(
                                               relatedMovie.poster,
                                               style: const TextStyle(

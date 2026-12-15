@@ -1,6 +1,7 @@
-import 'dart:math' as math;
+// Discover screen: presents WHAT IF scenarios, scientist matching, and activities.
+import 'dart:math' as math; // Math functions used for randomized visuals, quiz choices, or simulations.
 
-import '../../core/material.dart';
+import '../../core/material.dart'; // Project barrel file that re-exports the Flutter UI classes used here.
 
 import '../../core/theme/app_theme.dart';
 import '../../data/catalog.dart';
@@ -10,6 +11,13 @@ import '../../widgets/detail_sheet.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/formula_text.dart';
 import 'movie_simulations_screen.dart';
+import '../../core/theme/app_theme.dart'; // Shared colors and styles so screens match the app theme.
+import '../../data/catalog.dart'; // Bundled fallback content for movies, science, and experiments.
+import '../../models/learning_content.dart'; // Typed classes describing movies, concepts, and quiz content.
+import '../../services/content_repository.dart'; // Loads live and cached content and converts it to app models.
+import '../../widgets/detail_sheet.dart'; // Reusable bottom sheet that shows a selected item in detail.
+import '../../widgets/empty_state.dart'; // Reusable widget for clear no-results and no-saved-items messages.
+import '../../widgets/formula_text.dart'; // Renders scientific equations as formatted math.
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({required this.catalog, super.key});

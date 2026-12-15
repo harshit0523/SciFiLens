@@ -1,12 +1,14 @@
-import 'package:shared_preferences/shared_preferences.dart';
+// Creates shared services for authentication, content, progress, and user preferences.
+import 'package:shared_preferences/shared_preferences.dart'; // Small local settings and cached values stored on the device.
 
-import '../core/material.dart';
-import 'api_client.dart';
-import 'auth_service.dart';
-import 'cloud_sync_service.dart';
-import 'content_repository.dart';
-import 'progress_repository.dart';
+import '../core/material.dart'; // Project barrel file that re-exports the Flutter UI classes used here.
+import 'api_client.dart'; // HTTP client used to send account requests to the backend.
+import 'auth_service.dart'; // Registration, login, Google authentication, and session handling.
+import 'cloud_sync_service.dart'; // Transfers supported account progress between phone and backend.
+import 'content_repository.dart'; // Content loader that combines website feeds with local fallback data.
+import 'progress_repository.dart'; // Reads and writes saved progress on the phone.
 
+// Static service registry: screens reuse one instance of each app service.
 class AppServices {
   AppServices._();
 
@@ -19,6 +21,7 @@ class AppServices {
   static final content = ContentRepository();
 }
 
+// Stores the light/dark choice and notifies widgets so Flutter can redraw.
 class ThemePreference extends ChangeNotifier {
   static const _key = 'scifilens.theme_mode';
   ThemeMode _mode = ThemeMode.dark;
@@ -46,6 +49,7 @@ class ThemePreference extends ChangeNotifier {
   }
 }
 
+// Stores user choices, such as the default quiz difficulty, and notifies listeners.
 class UserPreferences extends ChangeNotifier {
   UserPreferences(this._progress);
 

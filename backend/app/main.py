@@ -1,25 +1,25 @@
-import base64
-import hashlib
-import hmac
-import json
-import os
-import re
-import secrets
-import sqlite3
-import time
-import uuid
-from contextlib import asynccontextmanager
-from datetime import datetime, timezone
-from pathlib import Path
-from typing import Annotated, Any
+import base64 # Encodes token fields into URL-safe text for the signed session token.
+import hashlib # Provides PBKDF2 password hashing; the original password is not stored.
+import hmac # Creates and securely compares signatures for session tokens.
+import json # Converts API payloads and token claims between Python values and JSON.
+import os # Reads deployment settings and secret values from environment variables.
+import re # Validates and normalizes email addresses.
+import secrets # Generates cryptographically random password salts and identifiers.
+import sqlite3 # SQLite driver used for local development when PostgreSQL is not configured.
+import time # Reads token timestamps and checks expiration.
+import uuid # Generates unique user and record IDs.
+from contextlib import asynccontextmanager # Defines FastAPI startup/shutdown setup for opening and preparing the database.
+from datetime import datetime, timezone # Creates consistent UTC timestamps for records and tokens.
+from pathlib import Path # Builds safe filesystem paths to database schema files.
+from typing import Annotated, Any # Adds Python type information used by FastAPI and database adapters.
 
-from fastapi import Depends, FastAPI, HTTPException, Query, status
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from google.auth.exceptions import GoogleAuthError
-from google.auth.transport.requests import Request as GoogleRequest
-from google.oauth2 import id_token as google_id_token
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import Depends, FastAPI, HTTPException, Query, status # FastAPI server, routes, request dependencies, errors, and response codes.
+from fastapi.middleware.cors import CORSMiddleware # Controls which browser websites may call the API.
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer # Reads bearer session tokens from the Authorization request header.
+from google.auth.exceptions import GoogleAuthError # Handles errors while checking Google identity tokens.
+from google.auth.transport.requests import Request as GoogleRequest # Makes secure requests to Google while validating sign-in tokens.
+from google.oauth2 import id_token as google_id_token # Verifies that a Google ID token is genuine and intended for this app.
+from pydantic import BaseModel, ConfigDict, Field # Validates and documents the data shapes accepted by API endpoints.
 
 try:
     import psycopg
@@ -48,6 +48,7 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+# Adapter that lets endpoint code use the same SQL interface for SQLite and PostgreSQL.
 class DatabaseConnection:
     """Small adapter that keeps endpoint SQL portable between SQLite and PostgreSQL."""
 
@@ -67,6 +68,7 @@ class DatabaseConnection:
         self._connection.close()
 
 
+# Chooses Neon/PostgreSQL in deployment, or local SQLite for development.
 def connect_database() -> DatabaseConnection:
     if DATABASE_URL:
         if psycopg is None:
@@ -86,6 +88,7 @@ def connect_database() -> DatabaseConnection:
 
 
 @asynccontextmanager
+# Runs once at API startup to validate settings and create database tables if needed.
 async def lifespan(_: FastAPI):
     requires_postgres = os.environ.get("SCIFILENS_REQUIRE_POSTGRES", "").lower() == "true"
     if requires_postgres and not DATABASE_URL:
@@ -127,6 +130,7 @@ if allowed_origins:
     )
 
 
+# Opens a database connection for a request and guarantees it is closed afterward.
 def get_db():
     connection = connect_database()
     try:
@@ -190,6 +194,7 @@ def _b64(value: bytes) -> str:
     return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
 
 
+# Creates a signed, expiring bearer token for an authenticated account.
 def _issue_token(user_id: str) -> str:
     payload = _b64(
         json.dumps(
@@ -203,6 +208,7 @@ def _issue_token(user_id: str) -> str:
     return f"{payload}.{signature}"
 
 
+# Verifies a token signature and expiry, then returns its account ID.
 def _decode_token(token: str) -> str:
     try:
         payload, signature = token.split(".", 1)
@@ -224,6 +230,7 @@ def _decode_token(token: str) -> str:
         ) from error
 
 
+# FastAPI dependency: protects private routes by requiring a valid bearer token.
 def current_user(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(bearer)
@@ -262,6 +269,7 @@ def _user_json(user: Any) -> dict[str, str]:
     }
 
 
+# Derives a salted PBKDF2-HMAC-SHA256 hash instead of saving a raw password.
 def _hash_password(password: str, salt: bytes | None = None) -> str:
     actual_salt = salt or secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac(
@@ -270,6 +278,7 @@ def _hash_password(password: str, salt: bytes | None = None) -> str:
     return f"{_b64(actual_salt)}${_b64(digest)}"
 
 
+# Checks a submitted password against its stored hash using constant-time comparison.
 def _verify_password(password: str, encoded: str) -> bool:
     try:
         salt_text, expected = encoded.split("$", 1)
@@ -291,11 +300,13 @@ def _session_response(user: Any) -> dict[str, object]:
     return {"accessToken": _issue_token(user["id"]), "user": _user_json(user)}
 
 
+# Public health check used to confirm the deployed API is responding.
 @app.get("/v1/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "SciFiLens API"}
 
 
+# Creates an account and returns a login session after validating the request.
 @app.post("/v1/auth/register", status_code=status.HTTP_201_CREATED)
 def register(body: RegisterRequest, db: Database) -> dict[str, object]:
     _secret_key()
@@ -326,6 +337,7 @@ def register(body: RegisterRequest, db: Database) -> dict[str, object]:
     return _session_response(user)
 
 
+# Checks email/password credentials and returns a login session.
 @app.post("/v1/auth/login")
 def login(body: LoginRequest, db: Database) -> dict[str, object]:
     _secret_key()
@@ -340,6 +352,7 @@ def login(body: LoginRequest, db: Database) -> dict[str, object]:
     return _session_response(user)
 
 
+# Verifies a Google ID token on the server before signing the user into SciFiLens.
 @app.post("/v1/auth/google")
 def login_with_google(body: GoogleLoginRequest, db: Database) -> dict[str, object]:
     client_id = os.environ.get("SCIFILENS_GOOGLE_CLIENT_ID", "").strip()
@@ -406,6 +419,7 @@ def login_with_google(body: GoogleLoginRequest, db: Database) -> dict[str, objec
     return _session_response(user)
 
 
+# The following protected routes read or update the signed-in user profile/progress.
 @app.get("/v1/profile")
 def get_profile(db: Database, user: CurrentUser) -> dict[str, object]:
     likes = db.execute(

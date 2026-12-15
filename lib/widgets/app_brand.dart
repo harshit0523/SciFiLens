@@ -1,6 +1,6 @@
-import '../core/material.dart';
+import '../core/material.dart'; // Project barrel file that re-exports the Flutter UI classes used here.
 
-import '../core/theme/app_theme.dart';
+import '../core/theme/app_theme.dart'; // Shared colors and styles so screens match the app theme.
 
 class AppBrand extends StatelessWidget {
   const AppBrand({super.key});

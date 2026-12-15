@@ -1,8 +1,10 @@
-import 'dart:async';
-import 'dart:convert';
+// Sends JSON requests to the account API and attaches the signed-in bearer token.
+import 'dart:async'; // Dart asynchronous tools such as Future, Timer, and unawaited work.
+import 'dart:convert'; // JSON and text encoding/decoding for saved data and API messages.
 
-import 'package:http/http.dart' as http;
+import 'package:http/http.dart' as http; // HTTP networking for requests to public content feeds.
 
+// Custom error type gives the UI a readable message when an API request fails.
 class ApiException implements Exception {
   const ApiException(this.message, {this.statusCode});
 
@@ -13,6 +15,7 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+// Reusable HTTP layer: builds URLs, attaches JSON/token headers, and handles responses.
 class ApiClient {
   ApiClient({http.Client? client})
     : _client = client ?? http.Client(),
@@ -43,6 +46,7 @@ class ApiClient {
 
   Future<Map<String, dynamic>> delete(String path) => _send('DELETE', path);
 
+  // One shared request method keeps GET/POST/PUT/DELETE error handling consistent.
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {

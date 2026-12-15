@@ -1,18 +1,22 @@
-import '../core/material.dart';
+import '../core/material.dart'; // Project barrel file that re-exports the Flutter UI classes used here.
 
-import '../core/theme/app_theme.dart';
+import '../core/theme/app_theme.dart'; // Shared colors and styles so screens match the app theme.
 
 class EmptyState extends StatelessWidget {
   const EmptyState({
     required this.title,
     required this.message,
     this.icon = Icons.search_off_rounded,
+    this.actionLabel,
+    this.onAction,
     super.key,
   });
 
   final String title;
   final String message;
   final IconData icon;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -28,8 +32,12 @@ class EmptyState extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white60),
+            style: TextStyle(color: AppTheme.mutedText(context)),
           ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 12),
+            TextButton(onPressed: onAction, child: Text(actionLabel!)),
+          ],
         ],
       ),
     ),

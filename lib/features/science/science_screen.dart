@@ -1,4 +1,5 @@
-import '../../core/material.dart';
+// Science screen: browses concepts and explains the science in accessible language.
+import '../../core/material.dart'; // Project barrel file that re-exports the Flutter UI classes used here.
 
 import '../../core/theme/app_theme.dart';
 import '../../models/learning_content.dart';
@@ -7,6 +8,12 @@ import '../../services/content_repository.dart';
 import '../../widgets/detail_sheet.dart';
 import '../../widgets/empty_state.dart';
 import 'concept_video_screen.dart';
+import '../../core/theme/app_theme.dart'; // Shared colors and styles so screens match the app theme.
+import '../../models/learning_content.dart'; // Typed classes describing movies, concepts, and quiz content.
+import '../../services/app_services.dart'; // Shared app services such as account, content, and preferences.
+import '../../services/content_repository.dart'; // Loads live and cached content and converts it to app models.
+import '../../widgets/detail_sheet.dart'; // Reusable bottom sheet that shows a selected item in detail.
+import '../../widgets/empty_state.dart'; // Reusable widget for clear no-results and no-saved-items messages.
 
 class ScienceScreen extends StatefulWidget {
   const ScienceScreen({required this.catalog, super.key});

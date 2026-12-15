@@ -1,20 +1,22 @@
-import 'dart:async';
+// Main navigation shell: connects the five tabs and shares loaded content with them.
+import 'dart:async'; // Dart asynchronous tools such as Future, Timer, and unawaited work.
 
-import 'core/material.dart';
+import 'core/material.dart'; // Project barrel file that re-exports the Flutter UI classes used here.
 
-import 'core/theme/app_theme.dart';
-import 'features/discover/discover_screen.dart';
-import 'features/home/home_screen.dart';
-import 'features/movies/movies_screen.dart';
-import 'features/profile/profile_screen.dart';
-import 'features/quiz/quiz_screen.dart';
-import 'features/science/science_screen.dart';
-import 'models/learning_content.dart';
-import 'services/app_services.dart';
-import 'services/content_repository.dart';
-import 'widgets/app_brand.dart';
-import 'widgets/detail_sheet.dart';
-import 'widgets/related_movies_section.dart';
+import 'core/theme/app_theme.dart'; // Shared colors and styles so screens match the app theme.
+import 'features/discover/discover_screen.dart'; // Discovery, WHAT IF, activity, and simulator screen widgets.
+import 'features/home/home_screen.dart'; // Home tab screen widget.
+import 'features/movies/movies_screen.dart'; // Movie library screen widget.
+import 'features/profile/profile_screen.dart'; // Profile, preferences, and account screen widget.
+import 'features/quiz/quiz_screen.dart'; // Quiz and Scientist Match screen widget.
+import 'features/science/science_screen.dart'; // Science concepts screen widget.
+import 'models/learning_content.dart'; // Typed classes describing movies, concepts, and quiz content.
+import 'services/app_services.dart'; // Shared app services such as account, content, and preferences.
+import 'services/content_repository.dart'; // Loads live and cached content and converts it to app models.
+import 'widgets/app_brand.dart'; // SciFiLens brand widget.
+import 'widgets/cached_poster.dart'; // Shared cached movie-poster display.
+import 'widgets/detail_sheet.dart'; // Reusable detail panel for explaining selected content.
+import 'widgets/related_movies_section.dart'; // Reusable list of films related to the selected science topic.
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -27,6 +29,7 @@ class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
   SciFiCatalog _catalog = SciFiCatalog.offline();
   bool _catalogLoading = true;
+  bool _catalogRefreshing = false;
 
   static const _destinations = [
     _Destination('Home', Icons.home_rounded),
@@ -43,17 +46,40 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _loadCatalog() async {
+    var refreshStarted = false;
+    var refreshFinished = false;
+    SciFiCatalog? refreshedCatalog;
     try {
-      final catalog = await AppServices.content.load();
+      final catalog = await AppServices.content.load(
+        onBackgroundRefreshStarted: () {
+          refreshStarted = true;
+          if (mounted) setState(() => _catalogRefreshing = true);
+        },
+        onRefreshed: (freshCatalog) {
+          refreshFinished = true;
+          refreshedCatalog = freshCatalog;
+          if (mounted) {
+            setState(() {
+              _catalog = freshCatalog;
+              _catalogRefreshing = false;
+            });
+          }
+        },
+      );
       if (mounted) {
         setState(() {
-          _catalog = catalog;
+          // A refresh can finish very quickly; prefer it over the older cached value.
+          _catalog = refreshedCatalog ?? catalog;
           _catalogLoading = false;
+          _catalogRefreshing = refreshStarted && !refreshFinished;
         });
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _catalogLoading = false);
+        setState(() {
+          _catalogLoading = false;
+          _catalogRefreshing = false;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not load SciFiLens catalog: $error')),
         );
@@ -100,17 +126,29 @@ class _AppShellState extends State<AppShell> {
       ),
       body: Column(
         children: [
-          if (!_catalogLoading && !_catalog.hasFullCatalog)
+          if (!_catalogLoading &&
+              (!_catalog.hasFullCatalog || _catalogRefreshing))
             MaterialBanner(
-              content: const Text(
-                'Offline catalog · connect to load all content.',
+              leading: _catalogRefreshing
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.offline_pin_outlined),
+              content: Text(
+                _catalogRefreshing
+                    ? 'Updating your saved catalog in the background…'
+                    : 'Offline catalog · connect to load all content.',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
               actions: [
                 TextButton(
-                  onPressed: _catalogLoading ? null : _loadCatalog,
-                  child: const Text('Retry'),
+                  onPressed: _catalogLoading || _catalogRefreshing
+                      ? null
+                      : _loadCatalog,
+                  child: Text(_catalogRefreshing ? 'Updating…' : 'Retry'),
                 ),
               ],
             ),
@@ -376,6 +414,7 @@ class _SearchSection extends StatelessWidget {
   );
 }
 
+// Small poster widget used in global search results; it falls back to the movie emoji offline.
 class _PosterThumbnail extends StatelessWidget {
   const _PosterThumbnail({required this.movie});
 
@@ -387,14 +426,13 @@ class _PosterThumbnail extends StatelessWidget {
     child: SizedBox(
       width: 42,
       height: 58,
+      // Network posters may fail offline, so the thumbnail has a local emoji fallback.
       child: movie.posterUrl == null
           ? _fallback()
-          : Image.network(
-              movie.posterUrl!,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _fallback(),
-              loadingBuilder: (context, child, progress) =>
-                  progress == null ? child : _fallback(),
+          : CachedPoster(
+              imageUrl: movie.posterUrl!,
+              logicalWidth: 42,
+              fallback: _fallback(),
             ),
     ),
   );

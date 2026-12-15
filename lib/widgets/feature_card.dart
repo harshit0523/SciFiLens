@@ -1,4 +1,4 @@
-import '../core/material.dart';
+import '../core/material.dart'; // Project barrel file that re-exports the Flutter UI classes used here.
 
 class FeatureCard extends StatelessWidget {
   const FeatureCard({

@@ -1,18 +1,24 @@
+# Render Blueprint: deployment settings for the Python account API.
 services:
+  # Hosts the API as a public web service.
   - type: web
     name: scifilens-account-api
     runtime: python
     plan: free
     region: singapore
+    # Runs build and startup commands from the backend folder.
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /v1/health
+    # Secret values are provided in Render settings and must not be committed.
     envVars:
+      # Render generates this key to sign and verify app session tokens.
       - key: SCIFILENS_SECRET_KEY
         generateValue: true
       - key: SCIFILENS_GOOGLE_CLIENT_ID
         sync: false
+      # Neon PostgreSQL connection string, kept private in Render.
       - key: SCIFILENS_DATABASE_URL
         sync: false
       - key: SCIFILENS_REQUIRE_POSTGRES

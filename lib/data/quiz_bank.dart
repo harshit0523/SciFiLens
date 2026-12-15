@@ -1,4 +1,5 @@
-import '../models/learning_content.dart';
+// Local quiz categories and questions used by the quiz feature.
+import '../models/learning_content.dart'; // Typed classes describing movies, concepts, and quiz content.
 
 const quizCategories = [
   'General Science',

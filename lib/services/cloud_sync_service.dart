@@ -1,5 +1,5 @@
-import 'api_client.dart';
-import 'progress_repository.dart';
+import 'api_client.dart'; // HTTP client used to send account requests to the backend.
+import 'progress_repository.dart'; // Reads and writes saved progress on the phone.
 
 class CloudSyncService {
   CloudSyncService(this._api);

@@ -1,14 +1,21 @@
-import 'dart:convert';
+// Loads and parses public learning feeds, with cached and bundled content for offline use.
+import 'dart:async'; // Supports starting the refresh without delaying the cached catalog.
+import 'dart:convert'; // JSON and text encoding/decoding for saved data and API messages.
 
-import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart'; // Flutter diagnostics and build-mode information.
+import 'package:http/http.dart'
+    as http; // HTTP networking for requests to public content feeds.
+import 'package:shared_preferences/shared_preferences.dart'; // Small local settings and cached values stored on the device.
 
-import '../data/catalog.dart' as local;
-import '../data/quiz_bank.dart' as local_quiz;
-import '../data/recent_movies.dart' as recent;
-import '../models/learning_content.dart';
+import '../data/catalog.dart'
+    as local; // Bundled offline movies, concepts, scenarios, and experiments.
+import '../data/quiz_bank.dart'
+    as local_quiz; // Bundled offline quiz categories and question records.
+import '../data/recent_movies.dart'
+    as recent; // Extra curated movie records used as recent-film content.
+import '../models/learning_content.dart'; // Typed classes describing movies, concepts, and quiz content.
 
+// One combined, typed collection of the learning content needed by all app screens.
 class SciFiCatalog {
   const SciFiCatalog({
     required this.movies,
@@ -45,6 +52,7 @@ class SciFiCatalog {
   );
 }
 
+// Downloads public JSON feeds, parses them, caches results, and falls back offline.
 class ContentRepository {
   ContentRepository({http.Client? client}) : _client = client ?? http.Client();
 
@@ -54,7 +62,39 @@ class ContentRepository {
 
   final http.Client _client;
 
-  Future<SciFiCatalog> load() async {
+  // Load separate content feeds concurrently, then combine them into one catalog.
+  /// Returns saved content immediately, then refreshes it from the website.
+  /// If this is a first launch with no cache, it waits for the initial download.
+  Future<SciFiCatalog> load({
+    void Function()? onBackgroundRefreshStarted,
+    void Function(SciFiCatalog catalog)? onRefreshed,
+  }) async {
+    final cached = await Future.wait([
+      _loadCachedDataset('movies.json', 'movies'),
+      _loadCachedDataset('science-concepts.json', 'concepts'),
+      _loadCachedDataset('what-if.json', 'scenarios'),
+      _loadCachedDataset('experiments.json', 'experiments'),
+      _loadCachedDataset('movie-simulations.json', 'simulations'),
+      _loadCachedDataset('quiz-questions.json', 'questions'),
+      _loadCachedDataset('quiz-config.json', 'questions'),
+    ]);
+    final hasAnyCache = cached.any((dataset) => dataset.value != null);
+    if (!hasAnyCache) return _loadFreshCatalog();
+
+    final cachedCatalog = _catalogFrom(cached);
+    onBackgroundRefreshStarted?.call();
+    // Keep the cached catalog visible while fresh website data downloads.
+    unawaited(
+      _loadFreshCatalog()
+          .then((catalog) => onRefreshed?.call(catalog))
+          .catchError((Object error) {
+            debugPrint('SciFiLens content refresh failed: $error');
+          }),
+    );
+    return cachedCatalog;
+  }
+
+  Future<SciFiCatalog> _loadFreshCatalog() async {
     final datasets = await Future.wait([
       _loadDataset('movies.json', 'movies'),
       _loadDataset('science-concepts.json', 'concepts'),
@@ -64,7 +104,25 @@ class ContentRepository {
       _loadDataset('quiz-questions.json', 'questions'),
       _loadDataset('quiz-config.json', 'questions'),
     ]);
+    return _catalogFrom(datasets);
+  }
 
+  Future<_LoadedDataset> _loadCachedDataset(String file, String key) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final raw = preferences.getString('$_cachePrefix$file');
+      if (raw == null) return const _LoadedDataset(null, isLive: false);
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic> && decoded.containsKey(key)) {
+        return _LoadedDataset(decoded, isLive: false);
+      }
+    } on Exception catch (error) {
+      debugPrint('SciFiLens content cache $file is unavailable: $error');
+    }
+    return const _LoadedDataset(null, isLive: false);
+  }
+
+  SciFiCatalog _catalogFrom(List<_LoadedDataset> datasets) {
     final movies = datasets[0];
     final concepts = datasets[1];
     final scenarios = datasets[2];

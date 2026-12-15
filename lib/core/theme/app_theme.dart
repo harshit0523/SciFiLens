@@ -1,4 +1,5 @@
-import '../material.dart';
+// Defines the shared colors, typography, and component styling for the app themes.
+import '../material.dart'; // Local barrel that exposes Flutter Material widgets and app UI helpers.
 
 class AppTheme {
   static const background = Color(0xFF070B16);

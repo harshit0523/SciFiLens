@@ -1,4 +1,4 @@
-import '../models/learning_content.dart';
+import '../models/learning_content.dart'; // Typed classes describing movies, concepts, and quiz content.
 
 /// Curated recent releases that stay available if the live website feed is
 /// missing them or the device is offline. Live website records take priority.
