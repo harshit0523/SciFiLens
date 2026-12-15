@@ -6,6 +6,7 @@ import '../../services/app_services.dart';
 import '../../services/content_repository.dart';
 import '../../widgets/detail_sheet.dart';
 import '../../widgets/empty_state.dart';
+import 'concept_video_screen.dart';
 
 class ScienceScreen extends StatefulWidget {
   const ScienceScreen({required this.catalog, super.key});
@@ -225,6 +226,9 @@ class _ScienceScreenState extends State<ScienceScreen> {
           else
             ('On screen', 'Explore this idea in ${item.movie}.'),
         ],
+        afterSections: item.videos.isEmpty
+            ? null
+            : _ConceptVideos(videos: item.videos),
         trailing: StatefulBuilder(
           builder: (context, setSheetState) => OutlinedButton.icon(
             onPressed: () async {
@@ -238,6 +242,102 @@ class _ScienceScreenState extends State<ScienceScreen> {
           ),
         ),
       );
+}
+
+class _ConceptVideos extends StatelessWidget {
+  const _ConceptVideos({required this.videos});
+
+  final List<ConceptVideo> videos;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Watch a scene', style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 8),
+      for (final video in videos)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 9),
+          child: Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ConceptVideoScreen(video: video),
+                ),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 128,
+                    height: 78,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      alignment: Alignment.center,
+                      children: [
+                        if (video.youtubeId case final id?)
+                          Image.network(
+                            'https://img.youtube.com/vi/$id/hqdefault.jpg',
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => _videoPlaceholder(),
+                          )
+                        else
+                          _videoPlaceholder(),
+                        const Center(
+                          child: Icon(
+                            Icons.play_circle_fill_rounded,
+                            size: 38,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            video.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (video.source.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              video.source,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white60,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.all(10),
+                    child: Icon(Icons.chevron_right, color: Colors.white54),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  Widget _videoPlaceholder() => Container(
+    color: AppTheme.cyan.withValues(alpha: 0.16),
+    alignment: Alignment.center,
+    child: const Icon(Icons.movie_outlined, color: AppTheme.cyan, size: 30),
+  );
 }
 
 class _ConceptCard extends StatelessWidget {

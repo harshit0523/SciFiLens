@@ -93,6 +93,18 @@ const concepts = <ScienceConcept>[
     application:
         'Satellite navigation accounts for relativistic clock offsets; orbital predictions use gravitational models.',
     movie: 'Interstellar',
+    videos: [
+      ConceptVideo(
+        title: 'Entering the Wormhole',
+        source: 'Interstellar · Paramount Movies',
+        url: 'https://www.youtube.com/watch?v=u-ElPzExvPA',
+      ),
+      ConceptVideo(
+        title: 'The Tesseract and Morse Code',
+        source: 'Interstellar · Movieclips',
+        url: 'https://www.youtube.com/watch?v=_qqql70wQhI',
+      ),
+    ],
   ),
   ScienceConcept(
     id: 'exoplanets',
@@ -105,6 +117,19 @@ const concepts = <ScienceConcept>[
     application:
         'Space telescopes and ground observatories identify planets and estimate their sizes and orbits.',
     movie: 'Interstellar',
+    videos: [
+      ConceptVideo(
+        title: 'Tidal Wave on Miller’s Planet',
+        source: 'Interstellar · Paramount Movies',
+        url: 'https://www.youtube.com/watch?v=60h6lpnSgck',
+      ),
+      ConceptVideo(
+        title: 'A Plain ASCII Text File',
+        source: 'The Martian · Clip.Cafe',
+        url:
+            'https://clip.cafe/the-martian-2015/uh-lets-see-this-isnt-a-jpeg-its-a-plain-ascii-text-file-i-dont-really-know-what-were-loo/',
+      ),
+    ],
   ),
   ScienceConcept(
     id: 'ai',
@@ -117,6 +142,13 @@ const concepts = <ScienceConcept>[
     application:
         'Assistive technology, image analysis, language translation, and scientific data processing.',
     movie: 'Her',
+    videos: [
+      ConceptVideo(
+        title: 'The Real Test',
+        source: 'Ex Machina · Movieclips',
+        url: 'https://www.youtube.com/watch?v=Kbsi0KOunj8',
+      ),
+    ],
   ),
   ScienceConcept(
     id: 'quantum',
@@ -129,6 +161,13 @@ const concepts = <ScienceConcept>[
     application:
         'Semiconductors, lasers, magnetic resonance imaging, and emerging quantum technologies.',
     movie: 'Ant-Man',
+    videos: [
+      ConceptVideo(
+        title: 'Enter the Quantum Realm',
+        source: 'Ant-Man and the Wasp: Quantumania · Marvel',
+        url: 'https://www.youtube.com/watch?v=YjQnAnbLWVY',
+      ),
+    ],
   ),
   ScienceConcept(
     id: 'waves',
@@ -140,6 +179,18 @@ const concepts = <ScienceConcept>[
     application:
         'Radio communication, medical ultrasound, music, and optical technologies.',
     movie: 'Contact',
+    videos: [
+      ConceptVideo(
+        title: 'A Signal from Outer Space',
+        source: 'Contact · Warner Bros.',
+        url: 'https://www.youtube.com/watch?v=K8SeB2EgBrE',
+      ),
+      ConceptVideo(
+        title: 'The Sonar Concept',
+        source: 'The Dark Knight · Clip.Cafe',
+        url: 'https://clip.cafe/the-dark-knight-2008/you-took-sonar-concept/',
+      ),
+    ],
   ),
   ScienceConcept(
     id: 'biotech',
@@ -152,6 +203,23 @@ const concepts = <ScienceConcept>[
     application:
         'Vaccines, diagnostic tests, fermentation, and crop improvement.',
     movie: 'Gattaca',
+    videos: [
+      ConceptVideo(
+        title: 'Mr. DNA',
+        source: 'Jurassic Park · Movieclips',
+        url: 'https://www.youtube.com/watch?v=h58lRIVHhGc',
+      ),
+      ConceptVideo(
+        title: 'CRISPR and Weaponized DNA',
+        source: 'Rampage · Clip.Cafe',
+        url: 'https://clip.cafe/rampage-2018/then-brother-got-sick-s1/',
+      ),
+      ConceptVideo(
+        title: 'Healing Factor',
+        source: 'The Wolverine · Movie Clip',
+        url: 'https://www.youtube.com/watch?v=lqoMPzxk7II',
+      ),
+    ],
   ),
   ScienceConcept(
     id: 'robotics',
@@ -164,6 +232,13 @@ const concepts = <ScienceConcept>[
     application:
         'Industrial automation, assistive devices, medical tools, and planetary rovers.',
     movie: 'Big Hero 6',
+    videos: [
+      ConceptVideo(
+        title: 'Jake Wakes Up in His Avatar Body',
+        source: 'Avatar · JoBlo Movie Clips',
+        url: 'https://www.youtube.com/watch?v=jkyNC2fvfVQ',
+      ),
+    ],
   ),
   ScienceConcept(
     id: 'time-dilation',
@@ -176,6 +251,13 @@ const concepts = <ScienceConcept>[
     application:
         'Satellite navigation systems account for both motion-related and gravitational clock offsets.',
     movie: 'Interstellar',
+    videos: [
+      ConceptVideo(
+        title: 'Cooper Watches 23 Years of Messages',
+        source: 'Interstellar · Paramount Movies',
+        url: 'https://www.youtube.com/watch?v=xGrbLfi1VJ8',
+      ),
+    ],
   ),
 ];
 

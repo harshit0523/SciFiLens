@@ -9,6 +9,7 @@ SciFiLens is an independent Flutter learning app about the science behind scienc
 - Movie science plausibility notes, saved films, and liked concepts.
 - WHAT IF thought experiments with explicit assumptions and step-by-step consequences.
 - Interactive gravity, orbit, wave, circuit, and constant-speed models.
+- 15 film-linked physics simulations with adjustable controls and animated canvas views, bundled for offline use.
 - Safe, instructional at-home experiments.
 - Timed quizzes with topic/difficulty selection, immediate feedback, explanations, and local score history.
 - Guest browsing and local progress without an account.
@@ -28,6 +29,8 @@ lib/
   widgets/                Reusable cards, detail sheets, headings, and empty states
   app.dart                Primary navigation shell
   main.dart               Flutter entry point
+assets/
+  physics_at_the_movies.html  Offline canvas simulations adapted for the mobile app
 backend/
   app/main.py             Independent FastAPI authentication and progress API
   schema.sql              SQLite user/profile/progress schema
@@ -109,6 +112,7 @@ Flutter/Dart package dependencies are declared in `pubspec.yaml`:
 - `material_ui`: Flutter Material UI compatibility on current Flutter SDKs.
 - `http`: REST API calls.
 - `shared_preferences`: small on-device sets and quiz history.
+- `webview_flutter`: runs the bundled, offline canvas simulation page inside the Simulators section.
 - `flutter_test` and `flutter_lints`: tests and analysis.
 
 The backend dependencies are in `backend/requirements.txt`:

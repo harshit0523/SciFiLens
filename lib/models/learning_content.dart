@@ -73,6 +73,7 @@ class ScienceConcept {
     this.deepScience,
     this.applications = const [],
     this.relatedMovieTitles = const [],
+    this.videos = const [],
     this.legacyId,
   });
 
@@ -92,11 +93,34 @@ class ScienceConcept {
   final String? deepScience;
   final List<String> applications;
   final List<String> relatedMovieTitles;
+  final List<ConceptVideo> videos;
   final String? legacyId;
 
   bool isLiked(Set<String> likedIds) =>
       likedIds.contains(id) ||
       (legacyId != null && likedIds.contains(legacyId));
+}
+
+class ConceptVideo {
+  const ConceptVideo({
+    required this.title,
+    required this.url,
+    this.source = '',
+  });
+
+  final String title;
+  final String url;
+  final String source;
+
+  String? get youtubeId {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return null;
+    if (uri.host == 'youtu.be') {
+      return uri.pathSegments.isEmpty ? null : uri.pathSegments.first;
+    }
+    if (uri.host.contains('youtube.com')) return uri.queryParameters['v'];
+    return null;
+  }
 }
 
 class WhatIfScenario {

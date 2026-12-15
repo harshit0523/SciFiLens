@@ -9,6 +9,7 @@ import '../../services/content_repository.dart';
 import '../../widgets/detail_sheet.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/formula_text.dart';
+import 'movie_simulations_screen.dart';
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({required this.catalog, super.key});
@@ -670,6 +671,58 @@ class _SimulatorTabState extends State<_SimulatorTab>
       const Text(
         'Change a variable and see how the model responds. These are simplified learning models, not precision engineering tools.',
         style: TextStyle(color: Colors.white60, height: 1.45),
+      ),
+      const SizedBox(height: 14),
+      Card(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const MovieSimulationsScreen(),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  height: 46,
+                  width: 46,
+                  decoration: BoxDecoration(
+                    color: AppTheme.cyan.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.movie_filter_rounded,
+                    color: AppTheme.cyan,
+                  ),
+                ),
+                const SizedBox(width: 13),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Physics at the Movies',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Explore 15 interactive film physics simulations',
+                        style: TextStyle(
+                          color: Colors.white60,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+              ],
+            ),
+          ),
+        ),
       ),
       const SizedBox(height: 14),
       _modeSelector(),
